@@ -70,3 +70,58 @@ class AuditEvent(models.Model):
 
     def __str__(self):
         return f"{self.created_at:%d.%m.%Y %H:%M} {self.username}: {self.summary}"
+
+
+class Company(models.Model):
+    """Компания заказчика. Пригодится для отчётов по нескольким компаниям (ТЗ, 5.3)."""
+
+    name = models.CharField("Название", max_length=200, unique=True)
+    is_active = models.BooleanField("Активна", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "компания"
+        verbose_name_plural = "компании"
+
+    def __str__(self):
+        return self.name
+
+
+class Region(models.Model):
+    """Регион (город) — как его пишут сотрудники в боте, и код региона для QR."""
+
+    name = models.CharField("Название", max_length=200, unique=True)
+    qr_prefix = models.CharField(
+        "Код в QR", max_length=2, blank=True,
+        help_text="Две цифры в начале кода на упаковке, например 01 для Ташкента.",
+    )
+    company = models.ForeignKey(
+        Company, null=True, blank=True, on_delete=models.SET_NULL, related_name="regions",
+    )
+    is_active = models.BooleanField("Активен", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["qr_prefix", "name"]
+        verbose_name = "регион"
+        verbose_name_plural = "регионы"
+
+    def __str__(self):
+        return self.name
+
+
+class RejectReason(models.Model):
+    """Готовая причина отклонения фото — кнопка в форме решения оператора."""
+
+    text = models.CharField("Текст", max_length=200, unique=True)
+    is_active = models.BooleanField("Показывать", default=True)
+    order = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "причина отклонения"
+        verbose_name_plural = "причины отклонения"
+
+    def __str__(self):
+        return self.text

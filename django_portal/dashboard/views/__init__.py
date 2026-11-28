@@ -1,5 +1,6 @@
 """Представления сайта. Реализация разделена по разделам в модулях пакета."""
 
+from .account import NuppiLoginView, account, demo_login  # noqa: F401
 from .chats import (  # noqa: F401
     chat_history,
 )
@@ -8,6 +9,7 @@ from .common import (  # noqa: F401
     logout_view,
     return_to_photo_list,
 )
+from .dictionaries import dictionaries, dictionary_delete, dictionary_save  # noqa: F401
 from .journal import journal  # noqa: F401
 from .photos import (  # noqa: F401
     dashboard,
@@ -72,4 +74,10 @@ __all__ = [
     "user_add",
     "user_edit",
     "users_list",
+    "account",
+    "dictionaries",
+    "dictionary_delete",
+    "dictionary_save",
+    "NuppiLoginView",
+    "demo_login",
 ]

@@ -172,6 +172,13 @@ STORAGES = {
 # Статика отдаётся и без collectstatic — удобно для локального запуска с DEBUG=0.
 WHITENOISE_USE_FINDERS = True
 
+# Адрес стандартной админки Django; пусто — выключена.
+DJANGO_ADMIN_PATH = os.getenv("DJANGO_ADMIN_PATH", "").strip()
+
+# Кнопки быстрого входа по ролям на странице входа — только для показа
+# заказчику на демо-сервере. На рабочем сервере не включать: это вход без пароля.
+DEMO_QUICK_LOGIN = env_flag("DEMO_QUICK_LOGIN", False)
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 

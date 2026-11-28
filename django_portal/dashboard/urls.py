@@ -1,17 +1,10 @@
-from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import views
 
 urlpatterns = [
-    path(
-        "login/",
-        auth_views.LoginView.as_view(
-            template_name="dashboard/login.html",
-            redirect_authenticated_user=True,
-        ),
-        name="login",
-    ),
+    path("login/", views.NuppiLoginView.as_view(), name="login"),
+    path("demo-login/<str:code>/", views.demo_login, name="demo_login"),
     path("logout/", views.logout_view, name="logout"),
     path("", views.dashboard, name="dashboard"),
     path("reports/", views.reports_page, name="reports"),
@@ -49,4 +42,9 @@ urlpatterns = [
     path("users/add/", views.user_add, name="user_add"),
     path("users/<int:user_id>/", views.user_edit, name="user_edit"),
     path("journal/", views.journal, name="journal"),
+    path("account/", views.account, name="account"),
+    path("dictionaries/", views.dictionaries, name="dictionaries"),
+    path("dictionaries/<str:kind>/add/", views.dictionary_save, name="dictionary_add"),
+    path("dictionaries/<str:kind>/<int:item_id>/", views.dictionary_save, name="dictionary_edit"),
+    path("dictionaries/<str:kind>/<int:item_id>/delete/", views.dictionary_delete, name="dictionary_delete"),
 ]

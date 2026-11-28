@@ -1,0 +1,23 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Мой аккаунт — Nuppi{% endblock %}
+{% block crumbs %}<span>Мой аккаунт</span>{% endblock %}
+{% block content %}
+<div class="page-head"><div class="person person-lg"><span class="avatar" data-avatar="{{ user.get_username }}">{{ user.get_username|slice:":1"|upper }}</span><div><h1>{{ full_name|default:user.get_username }}</h1><p>Логин {{ user.get_username }} · {{ role_label }}{% if regions %} · регионы: {{ regions|join:", " }}{% endif %}</p></div></div></div>
+<div class="account-grid">
+<section class="panel">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><div><h2>Мои права</h2><p>{{ role_description }}</p></div></div>
+<ul class="perm-list">{% for section, title in permissions %}<li><span class="perm yes"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span><b>{{ section }}:</b> {{ title }}</span></li>{% endfor %}</ul>
+<p class="hint" style="margin-top:12px">Роль и регионы меняет администратор на странице «Пользователи и роли».</p>
+</section>
+<section class="panel">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></span><div><h2>Сменить пароль</h2><p>Не короче 8 символов, не только цифры и не из списка распространённых.</p></div></div>
+{% if user.has_usable_password %}<form method="post" class="account-form">{% csrf_token %}
+{% if form.non_field_errors %}<p class="error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+<label class="field"><span>Текущий пароль</span><input type="password" name="old_password" autocomplete="current-password" required>{% if form.old_password.errors %}<small class="field-error">{{ form.old_password.errors|join:" " }}</small>{% endif %}</label>
+<label class="field"><span>Новый пароль</span><input type="password" name="new_password1" autocomplete="new-password" required>{% if form.new_password1.errors %}<small class="field-error">{{ form.new_password1.errors|join:" " }}</small>{% endif %}</label>
+<label class="field"><span>Новый пароль ещё раз</span><input type="password" name="new_password2" autocomplete="new-password" required>{% if form.new_password2.errors %}<small class="field-error">{{ form.new_password2.errors|join:" " }}</small>{% endif %}</label>
+<div class="form-actions"><button>Сменить пароль</button></div>
+</form>{% else %}<p class="hint">У этой учётки нет пароля: под ней входят только кнопкой быстрого входа для показа. Пароль задаёт администратор.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

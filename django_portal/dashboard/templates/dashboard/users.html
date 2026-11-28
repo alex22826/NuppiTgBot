@@ -21,7 +21,7 @@
 <label class="field"><span>ФИО</span><input name="full_name" placeholder="Как подписывать в журнале"></label>
 <label class="field"><span>Пароль</span><input name="password" type="password" autocomplete="new-password" placeholder="Не короче 8 символов" required></label>
 <label class="field"><span>Роль</span><select name="role" data-role-select>{% for code, label in assignable %}<option value="{{ code }}"{% if code == 'photo_operator' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<label class="field span-2" data-regions-field><span>Регионы (через запятую, пусто — все)</span><input name="regions" list="known-regions" placeholder="Например: Ташкент, Самарканд"></label>
+<div class="field span-2 region-picker" data-regions-field><span>Регионы (ничего не выбрано — все)</span><div class="region-chips">{% for region in dictionary_regions %}<label class="region-chip"><input type="checkbox" name="region_choice" value="{{ region }}"><span>{{ region }}</span></label>{% empty %}<input name="regions" list="known-regions" placeholder="Например: Ташкент, Самарканд">{% endfor %}</div></div>
 </div>
 <div class="form-actions"><button><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>Создать вход</button></div>
 </form>
