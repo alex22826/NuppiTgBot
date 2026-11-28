@@ -318,4 +318,20 @@
       if (empty) empty.hidden = shown !== 0;
     });
   });
+
+  // Показать / скрыть пароль на странице входа.
+  document.querySelectorAll("[data-pass-toggle]").forEach((button) => {
+    const input = button.parentElement.querySelector("input[data-password]");
+    if (!input) return;
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.setAttribute("aria-pressed", String(show));
+      const label = show ? "Скрыть пароль" : "Показать пароль";
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      input.focus();
+    });
+  });
 })();

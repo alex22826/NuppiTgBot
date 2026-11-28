@@ -41,6 +41,17 @@ def review_count(regions=None):
         connection.close()
 
 
+def reject_reasons():
+    """Причины отказа из справочника; если базы сайта нет — прежний список."""
+    try:
+        from .models import RejectReason
+
+        reasons = list(RejectReason.objects.filter(is_active=True).values_list("text", flat=True))
+    except Exception:  # noqa: BLE001 — кнопки не должны ломать страницу
+        return REJECTION_REASONS
+    return reasons
+
+
 def navigation(request):
     user = getattr(request, "user", None)
     if not user or not getattr(user, "is_authenticated", False):
@@ -56,6 +67,6 @@ def navigation(request):
             "regions": regions or [],
             "is_creator": "users.manage" in permissions,
             "review_count": review_count(regions) if "photos.view" in permissions else None,
-            "reject_reasons": REJECTION_REASONS,
+            "reject_reasons": reject_reasons() if "photos.reject" in permissions else [],
         },
     }

@@ -37,9 +37,17 @@ def can_manage(actor, target):
     return user_role(target) in assignable_roles(actor)
 
 
-def clean_regions(raw):
-    parts = [" ".join(item.split()) for item in str(raw or "").split(",")]
-    return ", ".join(part for part in parts if part)[:1000]
+def clean_regions(request):
+    """Регионы из галочек справочника и (для старых значений) из текстового поля."""
+    parts = list(request.POST.getlist("region_choice"))
+    parts += str(request.POST.get("regions", "")).split(",")
+    seen, result = set(), []
+    for part in (" ".join(item.split()) for item in parts):
+        key = part.casefold()
+        if part and key not in seen:
+            seen.add(key)
+            result.append(part)
+    return ", ".join(result)[:1000]
 
 
 def profile_for(user):
@@ -80,6 +88,13 @@ def users_list(request):
     })
 
 
+def dictionary_regions():
+    """Активные регионы справочника для галочек в форме пользователя."""
+    from ..models import Region
+
+    return list(Region.objects.filter(is_active=True).order_by("qr_prefix", "name").values_list("name", flat=True))
+
+
 def known_regions():
     """Города из базы бота — подсказка при вводе регионов."""
     from ..db import bot_database
@@ -106,7 +121,7 @@ def user_add(request):
     password = request.POST.get("password", "")
     full_name = " ".join(request.POST.get("full_name", "").split())[:200]
     role = request.POST.get("role", "")
-    regions = clean_regions(request.POST.get("regions", ""))
+    regions = clean_regions(request)
     if role not in assignable_roles(request.user):
         messages.error(request, "Эту роль вы назначать не можете.")
         return redirect("users")
@@ -170,7 +185,7 @@ def user_edit(request, user_id):
         with transaction.atomic():
             profile.full_name = " ".join(request.POST.get("full_name", "").split())[:200]
             profile.role = role
-            profile.regions = clean_regions(request.POST.get("regions", ""))
+            profile.regions = clean_regions(request)
             profile.save()
             target.is_active = bool(request.POST.get("is_active"))
             if new_password:
@@ -204,5 +219,11 @@ def user_edit(request, user_id):
         "assignable": [(code, role_label(code)) for code in assignable_roles(request.user)],
         "roles": ROLES,
         "known_regions": known_regions(),
+        "dictionary_regions": dictionary_regions(),
+        "selected_regions": [region.casefold() for region in profile.region_list()],
+        "extra_regions": [
+            region for region in profile.region_list()
+            if region.casefold() not in {name.casefold() for name in dictionary_regions()}
+        ],
         "owner_code": OWNER,
     })

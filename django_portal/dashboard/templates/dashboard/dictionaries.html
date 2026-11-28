@@ -1,0 +1,94 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Справочники — Nuppi{% endblock %}
+{% block crumbs %}<span>Справочники</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+<div>
+<h1>Справочники</h1>
+<p>Общие списки для всей программы. Регионы используются в правах руководителей и в проверке кода на упаковке, причины отказа — в кнопках решения по фото. Компании понадобятся для отчётов системы продаж.</p>
+</div>
+</div>
+
+<div class="dict-tabs" role="tablist">
+<a href="#regions" class="dict-tab">Регионы <span class="count-pill">{{ regions|length }}</span></a>
+<a href="#reasons" class="dict-tab">Причины отказа <span class="count-pill">{{ reasons|length }}</span></a>
+<a href="#companies" class="dict-tab">Компании <span class="count-pill">{{ companies|length }}</span></a>
+<a href="#hospitals" class="dict-tab">Роддома <span class="count-pill">{{ hospitals|length }}</span></a>
+</div>
+
+<section class="panel manage-section" id="regions" aria-labelledby="regions-title">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></span><div><h2 id="regions-title">Регионы</h2><p>Название должно совпадать с городом, который сотрудник указывает в боте. Код в QR — первые две цифры кода на упаковке.</p></div></div>
+{% if missing_regions %}<div class="hint-box warn-box"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><div><b>В базе бота есть города без справочника:</b>
+{% for item in missing_regions %}<form class="inline-form" method="post" action="{% url 'dictionary_add' 'region' %}">{% csrf_token %}<input type="hidden" name="name" value="{{ item.name }}"><button class="chip chip-add" title="Добавить в справочник"><svg class="icon"><use href="#i-plus"/></svg>{{ item.name }} · {{ item.employees }} сотр.</button></form>{% endfor %}
+</div></div>{% endif %}
+<form class="dict-add" method="post" action="{% url 'dictionary_add' 'region' %}">{% csrf_token %}
+<label class="field"><span>Новый регион</span><input name="name" required placeholder="Например: Нукус"></label>
+<label class="field dict-short"><span>Код в QR</span><input name="qr_prefix" inputmode="numeric" maxlength="2" placeholder="14"></label>
+<label class="field"><span>Компания</span><select name="company"><option value="">—</option>{% for company in companies %}<option value="{{ company.pk }}">{{ company.name }}</option>{% endfor %}</select></label>
+<div><button><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button></div>
+</form>
+<div class="table-wrap has-menus" style="margin-top:12px"><table data-sortable>
+<thead><tr><th data-sort="text">Регион</th><th data-sort="text">Код в QR</th><th class="hide-md" data-sort="text">Компания</th><th class="num" data-sort="num">Сотрудники</th><th class="num hide-sm" data-sort="num">Фото</th><th data-sort="text">Статус</th><th></th></tr></thead>
+<tbody>{% for region in regions %}<tr{% if not region.is_active %} class="row-off"{% endif %}>
+<td data-value="{{ region.name }}"><b>{{ region.name }}</b></td>
+<td class="mono">{{ region.qr_prefix|default:"—" }}</td>
+<td class="hide-md">{{ region.company.name|default:"—" }}</td>
+<td class="num">{{ region.employees }}</td>
+<td class="num hide-sm">{{ region.photos }}</td>
+<td>{% if region.is_active %}<span class="tag on">Активен</span>{% else %}<span class="tag off">Скрыт</span>{% endif %}</td>
+<td><div class="cell-actions"><details class="menu"><summary class="btn btn-ghost btn-sm icon-only" title="Изменить" aria-label="Изменить {{ region.name }}"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></summary>
+<div class="menu-list dict-edit"><form method="post" action="{% url 'dictionary_edit' 'region' region.pk %}">{% csrf_token %}
+<label class="field"><span>Название</span><input name="name" value="{{ region.name }}" required></label>
+<label class="field"><span>Код в QR</span><input name="qr_prefix" value="{{ region.qr_prefix }}" maxlength="2" inputmode="numeric"></label>
+<label class="field"><span>Компания</span><select name="company"><option value="">—</option>{% for company in companies %}<option value="{{ company.pk }}"{% if company.pk == region.company_id %} selected{% endif %}>{{ company.name }}</option>{% endfor %}</select></label>
+<label class="field-check"><input type="checkbox" name="is_active"{% if region.is_active %} checked{% endif %}> Активен</label>
+<button class="btn-sm">Сохранить</button></form>
+<hr class="menu-sep"><form method="post" action="{% url 'dictionary_delete' 'region' region.pk %}" onsubmit="return confirm('Удалить регион «{{ region.name|escapejs }}» из справочника? Фото и сотрудники бота не изменятся.')">{% csrf_token %}<button class="menu-item danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Удалить</button></form></div></details></div></td>
+</tr>{% empty %}<tr><td colspan="7" class="hint">Регионов пока нет.</td></tr>{% endfor %}</tbody>
+</table></div>
+</section>
+
+<section class="panel manage-section" id="reasons" aria-labelledby="reasons-title" style="margin-top:20px">
+<div class="panel-head"><span class="section-icon danger"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg></span><div><h2 id="reasons-title">Причины отказа</h2><p>Кнопки под полем комментария при отклонении фото. Медик видит выбранную причину в боте. Скрытые причины не показываются операторам.</p></div></div>
+<form class="dict-add" method="post" action="{% url 'dictionary_add' 'reason' %}">{% csrf_token %}
+<label class="field dict-wide"><span>Новая причина</span><input name="text" required maxlength="200" placeholder="Например: На фото не та упаковка"></label>
+<div><button><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button></div>
+</form>
+<ul class="reason-list">{% for reason in reasons %}<li class="{% if not reason.is_active %}is-off{% endif %}">
+<form class="reason-edit" method="post" action="{% url 'dictionary_edit' 'reason' reason.pk %}">{% csrf_token %}
+<span class="reason-order">{{ forloop.counter }}</span>
+<input name="text" value="{{ reason.text }}" maxlength="200" required aria-label="Текст причины">
+<label class="field-check" title="Показывать операторам"><input type="checkbox" name="is_active"{% if reason.is_active %} checked{% endif %} onchange="this.form.requestSubmit?this.form.requestSubmit():this.form.submit()"> Показывать</label>
+<button class="btn-secondary btn-sm">Сохранить</button>
+</form>
+<form method="post" action="{% url 'dictionary_delete' 'reason' reason.pk %}" onsubmit="return confirm('Удалить причину «{{ reason.text|escapejs }}»?')">{% csrf_token %}<button class="btn-ghost btn-sm icon-only danger-hover" title="Удалить" aria-label="Удалить причину"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></form>
+</li>{% empty %}<li class="hint">Причин пока нет — операторы пишут комментарий сами.</li>{% endfor %}</ul>
+</section>
+
+<section class="panel manage-section" id="companies" aria-labelledby="companies-title" style="margin-top:20px">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg></span><div><h2 id="companies-title">Компании</h2><p>Программа будет вести несколько компаний: отчёты по одной или по всем сразу. Регион можно привязать к компании.</p></div></div>
+<form class="dict-add" method="post" action="{% url 'dictionary_add' 'company' %}">{% csrf_token %}
+<label class="field dict-wide"><span>Новая компания</span><input name="name" required maxlength="200"></label>
+<div><button><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button></div>
+</form>
+{% if companies %}<ul class="reason-list">{% for company in companies %}<li class="{% if not company.is_active %}is-off{% endif %}">
+<form class="reason-edit" method="post" action="{% url 'dictionary_edit' 'company' company.pk %}">{% csrf_token %}
+<span class="reason-order"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg></span>
+<input name="name" value="{{ company.name }}" maxlength="200" required aria-label="Название компании">
+<label class="field-check"><input type="checkbox" name="is_active"{% if company.is_active %} checked{% endif %} onchange="this.form.requestSubmit?this.form.requestSubmit():this.form.submit()"> Активна</label>
+<button class="btn-secondary btn-sm">Сохранить</button>
+</form>
+<form method="post" action="{% url 'dictionary_delete' 'company' company.pk %}" onsubmit="return confirm('Удалить компанию «{{ company.name|escapejs }}»? Регионы останутся без компании.')">{% csrf_token %}<button class="btn-ghost btn-sm icon-only danger-hover" title="Удалить" aria-label="Удалить компанию"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></form>
+</li>{% endfor %}</ul>{% else %}<p class="hint" style="margin-top:12px">Компаний пока нет.</p>{% endif %}
+</section>
+
+<section class="panel manage-section" id="hospitals" aria-labelledby="hospitals-dict-title" style="margin-top:20px">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg></span><div><h2 id="hospitals-dict-title">Роддома</h2><p>Список из базы бота: роддома, которые назначены сотрудникам. Переименовать или объединить роддом можно в разделе «Сотрудники бота».</p></div></div>
+{% if hospitals %}<div class="table-wrap"><table data-sortable>
+<thead><tr><th data-sort="text">Регион</th><th data-sort="text">Роддом</th><th class="num" data-sort="num">Сотрудников</th></tr></thead>
+<tbody>{% for item in hospitals %}<tr><td>{{ item.city|default:"—" }}</td><td>{{ item.hospital }}</td><td class="num">{{ item.employees }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if 'staff.manage' in nav.perms %}<a class="btn btn-secondary btn-sm" style="margin-top:12px" href="{% url 'management' %}#hospitals">Переименовать роддом</a>{% endif %}
+{% else %}<p class="hint">Роддома появятся, когда сотрудникам бота их назначат.</p>{% endif %}
+</section>
+{% endblock %}

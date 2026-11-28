@@ -4,8 +4,10 @@
 
 Скрипт создаёт временную базу с выдуманными медиками и фотографиями, открывает
 страницы настоящего Django-сайта через тестовый клиент и сохраняет их как HTML.
-Ссылки переписываются на относительные, формы отключаются, сверху добавляется
-плашка «демо». Реальные базы, .env и ключи не используются.
+Стартовая страница — вход с кнопками ролей; каждая роль снята в свою папку
+(admin/, supervisor/, operator/), поэтому видно, у кого какие разделы и права.
+Ссылки переписываются на относительные, формы отключаются. Реальные базы, .env
+и ключи не используются.
 """
 
 from __future__ import annotations
@@ -64,6 +66,9 @@ DEMO_SCRIPT = (
     "<script>window.NUPPI_DEMO=true;"
     "window.addEventListener('submit',function(e){"
     "var f=e.target;if(f.closest('.decision-form,.photo-edit-form'))return;"
+    "if(f.hasAttribute('data-quick-role')){e.preventDefault();location.href=f.action;return;}"
+    "if(f.id==='login-form'){e.preventDefault();e.stopImmediatePropagation();"
+    "if(window.nuppiToast)window.nuppiToast('В демо-версии вход — по кнопкам ролей ниже.','info');return;}"
     "var t=(e.submitter&&e.submitter.getAttribute('formaction'))||f.getAttribute('action')||'';"
     "if(/\\.xlsx$/.test(t))return;"
     "e.preventDefault();e.stopImmediatePropagation();"
@@ -78,6 +83,7 @@ def configure_environment(work: Path) -> None:
         EXCEL_REPORTS_DIR=str(work / "excel"),
         DJANGO_SECRET_KEY=secrets.token_urlsafe(40),
         DJANGO_DEBUG="0",
+        DEMO_QUICK_LOGIN="1",
         DJANGO_ALLOWED_HOSTS="testserver",
         CREATOR_DJANGO_USERNAME="",
         CREATOR_TELEGRAM_ID="",
@@ -224,16 +230,23 @@ def link_demo_duplicates(bot, photo_ids):
 class SiteSnapshot:
     """Снимает страницы сайта и переписывает в них ссылки под статичный хостинг."""
 
-    def __init__(self, client, photo_ids: list[int]):
+    def __init__(self, client, photo_ids: list[int], prefix: str = ""):
         self.client = client
-        self.pages = {
+        # Каждая роль — своя папка (admin/, supervisor/, operator/); стили,
+        # картинки и выгрузки общие и лежат в корне.
+        self.prefix = prefix
+        candidates = {
             "/": "index.html",
             "/reports/": "reports.html",
             "/management/": "management.html",
             "/chats/": "chats.html",
             "/users/": "users.html",
             "/journal/": "journal.html",
+            "/dictionaries/": "dictionaries.html",
+            "/account/": "account.html",
         }
+        # Закрытые для роли разделы не снимаем: ссылки на них ведут на главную роли.
+        self.pages = {url: page for url, page in candidates.items() if self.available(url)}
         self.filters = {value: f"index-{value}.html" for value in ("review", "accepted", "rejected")}
         self.paged = {}
         for number in range(2, 50):
@@ -246,9 +259,12 @@ class SiteSnapshot:
         for telegram_id in sorted(set(re.findall(r'\?telegram_id=(-?\d+)', client.get("/chats/").content.decode()))):
             self.chats[telegram_id] = f"chats-{telegram_id}.html"
         for photo_id in photo_ids:
+            response = client.get(f"/photo/{photo_id}/view/")
+            if response.status_code != 200:
+                continue  # фото другого региона — руководитель его не видит
             self.pages[f"/photo/{photo_id}/view/"] = f"photo/{photo_id}.html"
             # Сравнения с похожими фото, найденными в карточке.
-            detail = client.get(f"/photo/{photo_id}/view/").content.decode()
+            detail = response.content.decode()
             for left, right in re.findall(r"/photo/(\d+)/compare/(\d+)/", detail):
                 self.pages[f"/photo/{left}/compare/{right}/"] = f"photo/compare-{left}-{right}.html"
             # Страница «оригинала» есть только у фото, помеченных как копия.
@@ -261,6 +277,12 @@ class SiteSnapshot:
         }
         for photo_id in photo_ids:
             self.files[f"/photo/{photo_id}/"] = f"img/{photo_id}.jpg"
+
+    def available(self, url: str) -> bool:
+        return self.client.get(url).status_code == 200
+
+    def html(self, name: str) -> str:
+        return self.prefix + name
 
     def fetch(self, url: str):
         response = self.client.get(url)
@@ -282,30 +304,33 @@ class SiteSnapshot:
         if path == "":
             path = source
         query = query.replace("&amp;", "&")
-        if path == "/chats/":
-            chat_match = re.match(r"telegram_id=(-?\d+)", query)
-            if chat_match and chat_match.group(1) in self.chats:
-                return self.chats[chat_match.group(1)]
-            return "chats.html"
-        if path == "/":
-            page_match = re.fullmatch(r"page=(\d+)", query)
-            if page_match:
-                return self.paged.get(page_match.group(1), "index.html")
-            decision_match = re.fullmatch(r"decision=(\w+)", query)
-            if decision_match and decision_match.group(1) in self.filters:
-                return self.filters[decision_match.group(1)]
-            return "index.html"
         if path.startswith("/static/"):
             # Метка версии (?v=…) нужна, чтобы браузер не показывал старые стили.
             return path[1:] + (f"?{query}" if query else "")
         if path in self.files:
             return self.files[path]
+        if path in ("/login/", "/logout/"):
+            return "index.html"  # страница входа с кнопками ролей
+        quick = re.fullmatch(r"/demo-login/(\w+)/", path)
+        if quick:
+            return f"{quick.group(1)}/index.html"
+        if path == "/chats/" and "/chats/" in self.pages:
+            chat_match = re.match(r"telegram_id=(-?\d+)", query)
+            if chat_match and chat_match.group(1) in self.chats:
+                return self.html(self.chats[chat_match.group(1)])
+            return self.html("chats.html")
+        if path == "/":
+            page_match = re.fullmatch(r"page=(\d+)", query)
+            if page_match:
+                return self.html(self.paged.get(page_match.group(1), "index.html"))
+            decision_match = re.fullmatch(r"decision=(\w+)", query)
+            if decision_match and decision_match.group(1) in self.filters:
+                return self.html(self.filters[decision_match.group(1)])
+            return self.html("index.html")
         if path in self.pages:
-            return self.pages[path]
-        if path == "/logout/":
-            return "#"
-        # Остальные адреса работают только на сервере: ведём на главную.
-        return "index.html"
+            return self.html(self.pages[path])
+        # Остальные адреса работают только на сервере: ведём на главную роли.
+        return self.html("index.html")
 
     def rewrite(self, html: str, page: str, source: str = "/") -> str:
         def replace(match):
@@ -318,26 +343,36 @@ class SiteSnapshot:
         html = html.replace("</body>", f"{DEMO_SCRIPT}</body>")
         return re.sub(r'<input type="hidden" name="csrfmiddlewaretoken"[^>]*>', "", html)
 
-    def save(self, out: Path) -> None:
+    def save(self, out: Path, with_files: bool = True) -> int:
         html_pages = dict(self.pages)
         html_pages.update({f"/?decision={value}": page for value, page in self.filters.items()})
         html_pages.update({f"/?page={number}": page for number, page in self.paged.items()})
         html_pages.update({f"/chats/?telegram_id={key}": page for key, page in self.chats.items()})
-        for url, page in html_pages.items():
+        for url, name in html_pages.items():
+            page = self.html(name)
             target = out / page
             target.parent.mkdir(parents=True, exist_ok=True)
             source = url.partition("?")[0]
             target.write_text(self.rewrite(self.fetch(url).content.decode(), page, source), encoding="utf-8")
-        for url, name in self.files.items():
-            target = out / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            response = self.fetch(url)
-            target.write_bytes(
-                b"".join(response.streaming_content) if response.streaming else response.content
-            )
-        shutil.copytree(PROJECT_DIR / "django_portal/dashboard/static", out / "static")
-        (out / ".nojekyll").write_text("")
-        print(f"Готово: {len(html_pages)} страниц, {len(self.files)} файлов → {out}")
+        if with_files:
+            for url, name in self.files.items():
+                target = out / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                response = self.fetch(url)
+                target.write_bytes(
+                    b"".join(response.streaming_content) if response.streaming else response.content
+                )
+        return len(html_pages)
+
+
+class LoginSnapshot(SiteSnapshot):
+    """Стартовая страница демо: вход с кнопками ролей."""
+
+    def __init__(self, client):
+        self.client = client
+        self.prefix = ""
+        self.pages = {"/login/": "index.html"}
+        self.filters, self.paged, self.chats, self.files = {}, {}, {}, {}
 
 
 def main() -> None:
@@ -385,9 +420,16 @@ def main() -> None:
                     f"/photo/{photo_id}/decision/",
                     {"decision": "rejected", "reason": "Не видно код на упаковке"},
                 )
-        client = client_for(admin)
-        client.get("/reports/full-last-10-days.xlsx")
-        SiteSnapshot(client, photo_ids).save(out)
+        client_for(admin).get("/reports/full-last-10-days.xlsx")
+        # Стартовая страница — вход; каждая кнопка роли открывает снимок
+        # панели, снятый под этой ролью (свои разделы, регионы и кнопки).
+        total = LoginSnapshot(Client()).save(out)
+        for index, (username, *_rest) in enumerate(DEMO_TEAM):
+            snapshot = SiteSnapshot(client_for(team[username]), photo_ids, prefix=f"{username}/")
+            total += snapshot.save(out, with_files=index == 0)
+        shutil.copytree(PROJECT_DIR / "django_portal/dashboard/static", out / "static")
+        (out / ".nojekyll").write_text("")
+        print(f"Готово: {total} страниц → {out}")
 
 
 if __name__ == "__main__":
