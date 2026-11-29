@@ -331,9 +331,104 @@
       const label = show ? "Скрыть пароль" : "Показать пароль";
       button.setAttribute("aria-label", label);
       button.title = label;
+      const end = input.value.length;
       input.focus();
+      try { input.setSelectionRange(end, end); } catch (error) { /* не у всех полей есть курсор */ }
     });
   });
+
+  // Страница входа: подсказки, проверка пустых полей, загрузка на кнопке.
+  const loginForm = document.querySelector("[data-login-form]");
+  if (loginForm) {
+    const card = loginForm.closest(".auth-card");
+    const submit = loginForm.querySelector("[data-login-submit]");
+    const fields = [...loginForm.querySelectorAll("input[required]")];
+    const password = loginForm.querySelector("input[data-password]");
+    const capsNote = loginForm.querySelector("[data-caps-note]");
+    const shake = () => {
+      if (!card) return;
+      card.classList.remove("is-shaking");
+      void card.offsetWidth;
+      card.classList.add("is-shaking");
+    };
+    const emptyNote = (input) => input.closest(".field").querySelector("[data-empty-note]");
+
+    fields.forEach((input) => {
+      input.addEventListener("input", () => {
+        input.removeAttribute("aria-invalid");
+        const note = emptyNote(input);
+        if (note) note.hidden = true;
+      });
+    });
+    if (password && capsNote) {
+      const caps = (event) => {
+        if (typeof event.getModifierState !== "function") return;
+        capsNote.hidden = !event.getModifierState("CapsLock");
+      };
+      password.addEventListener("keydown", caps);
+      password.addEventListener("keyup", caps);
+      password.addEventListener("blur", () => { capsNote.hidden = true; });
+    }
+    loginForm.querySelectorAll("[data-forgot]").forEach((button) => {
+      const note = document.getElementById(button.getAttribute("aria-controls"));
+      if (!note) return;
+      button.addEventListener("click", () => {
+        note.hidden = !note.hidden;
+        button.setAttribute("aria-expanded", String(!note.hidden));
+      });
+    });
+
+    let sending = false;
+    loginForm.addEventListener("submit", (event) => {
+      if (sending) { event.preventDefault(); return; }
+      const empty = fields.filter((input) => !input.value.trim());
+      if (empty.length) {
+        event.preventDefault();
+        empty.forEach((input) => {
+          input.setAttribute("aria-invalid", "true");
+          const note = emptyNote(input);
+          if (note) note.hidden = false;
+        });
+        empty[0].focus();
+        shake();
+        return;
+      }
+      sending = true;
+      if (submit) { submit.classList.add("is-loading"); submit.setAttribute("aria-busy", "true"); }
+    });
+    // Вернулись кнопкой «Назад» — кнопка снова должна работать.
+    window.addEventListener("pageshow", () => {
+      sending = false;
+      document.querySelectorAll(".is-loading").forEach((node) => {
+        node.classList.remove("is-loading");
+        node.removeAttribute("aria-busy");
+      });
+    });
+  }
+  document.querySelectorAll("form[data-quick-role]").forEach((form) => {
+    form.addEventListener("submit", () => {
+      const button = form.querySelector("button");
+      if (button) { button.classList.add("is-loading"); button.setAttribute("aria-busy", "true"); }
+    });
+  });
+
+  // Сцена склада слегка следует за мышью.
+  const scene = document.querySelector("[data-parallax]");
+  if (scene && matchMedia("(pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let frame = 0;
+    const move = (x, y) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        scene.style.setProperty("--px", x.toFixed(3));
+        scene.style.setProperty("--py", y.toFixed(3));
+      });
+    };
+    scene.addEventListener("pointermove", (event) => {
+      const box = scene.getBoundingClientRect();
+      move((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1);
+    });
+    scene.addEventListener("pointerleave", () => move(0, 0));
+  }
 
   // Настройки: «Круглосуточно» выключает выбор часов.
   document.querySelectorAll("[data-round-clock]").forEach((box) => {

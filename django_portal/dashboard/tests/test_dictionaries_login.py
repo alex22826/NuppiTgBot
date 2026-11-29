@@ -140,6 +140,34 @@ class DictionaryLoginTests(TestCase):
         self.assertContains(response, "3")
         self.assertContains(response, "попыт")
 
+    def test_login_page_hints(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, "Забыли пароль?")
+        self.assertContains(response, "Включён Caps Lock")
+        self.assertContains(response, 'name="remember" value="1" checked')
+        self.assertContains(response, "Запомнить меня на 14 дней")
+        self.assertContains(response, "После 5 неверных паролей")
+
+    def test_error_keeps_login_and_focuses_password(self):
+        response = self.client.post(reverse("login"), {"username": "operator", "password": "wrong"})
+        self.assertContains(response, "auth-card has-error")
+        self.assertContains(response, 'value="operator"')
+        self.assertContains(response, 'aria-invalid="true"')
+        self.assertRegex(response.content.decode(), r'id="login-password"[^>]*autofocus')
+        # Галочку сняли — после ошибки она так и остаётся снятой.
+        self.assertNotContains(response, 'name="remember" value="1" checked')
+
+    def test_remember_me_controls_session_length(self):
+        url = reverse("login")
+        self.client.post(url, {"username": "operator", "password": PASSWORD, "remember": "1"})
+        self.assertIn("_auth_user_id", self.client.session)
+        self.assertFalse(self.client.session.get_expire_at_browser_close())
+        self.client.logout()
+
+        self.client.post(url, {"username": "operator", "password": PASSWORD})
+        self.assertIn("_auth_user_id", self.client.session)
+        self.assertTrue(self.client.session.get_expire_at_browser_close())
+
     def test_admin_site_is_off_by_default(self):
         self.assertEqual(self.client.get("/admin/").status_code, 404)
 
