@@ -10,6 +10,7 @@ from .common import (  # noqa: F401
     return_to_photo_list,
 )
 from .dictionaries import dictionaries, dictionary_delete, dictionary_save  # noqa: F401
+from .home import home  # noqa: F401
 from .journal import journal  # noqa: F401
 from .photos import (  # noqa: F401
     dashboard,
@@ -29,6 +30,7 @@ from .reports import (  # noqa: F401
     export_rejected_photo_report,
     reports_page,
 )
+from .settings_page import settings_page  # noqa: F401
 from .staff import (  # noqa: F401
     add_employee,
     add_visit_assignment,
@@ -46,7 +48,9 @@ __all__ = [
     "csrf_failure",
     "return_to_photo_list",
     "logout_view",
+    "home",
     "dashboard",
+    "settings_page",
     "photo_lookup",
     "photo_compare",
     "photo_detail",

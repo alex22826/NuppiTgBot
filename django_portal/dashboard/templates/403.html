@@ -6,7 +6,7 @@
 <div class="empty-icon"><svg class="icon"><use href="#i-lock"/></svg></div>
 <b>У вашей роли нет доступа к этому разделу</b>
 {% if nav.role_label %}Ваша роль: {{ nav.role_label }}. {% endif %}Если доступ нужен для работы, попросите администратора изменить роль.
-<p style="margin-top:14px"><a class="btn btn-secondary" href="{% url 'dashboard' %}">На главную</a></p>
+<p style="margin-top:14px"><a class="btn btn-secondary" href="{% url 'home' %}">На главную</a></p>
 </div>
 {% endblock %}
 {% block guest %}

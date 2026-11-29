@@ -625,6 +625,56 @@ def connect(timeout_seconds: float = 30):
     return con
 
 
+# Настройки, которые администратор меняет на сайте (страница «Настройки»).
+# Значения из таблицы bot_settings важнее .env; бот перечитывает их раз в
+# BOT_SETTINGS_CACHE_SECONDS секунд, перезапуск не нужен. Тот же список ключей
+# описан в django_portal/dashboard/bot_settings.py.
+BOT_SETTINGS_CACHE_SECONDS = 30
+_bot_settings_cache = {"loaded_at": None, "values": {}}
+_bot_settings_lock = threading.Lock()
+
+
+def stored_bot_settings() -> dict:
+    with _bot_settings_lock:
+        loaded_at = _bot_settings_cache["loaded_at"]
+        if loaded_at is not None and time.monotonic() - loaded_at < BOT_SETTINGS_CACHE_SECONDS:
+            return _bot_settings_cache["values"]
+        values = _bot_settings_cache["values"]
+        try:
+            con = connect(timeout_seconds=2)
+            try:
+                values = {
+                    row["key"]: row["value"]
+                    for row in con.execute("SELECT key, value FROM bot_settings")
+                }
+            finally:
+                con.close()
+        except sqlite3.Error as error:
+            logging.debug("Настройки из базы не прочитаны, остаются прежние: %s", error)
+        _bot_settings_cache.update(loaded_at=time.monotonic(), values=values)
+        return values
+
+
+def _bot_int_setting(key: str, default: int, low: int, high: int) -> int:
+    try:
+        value = int(str(stored_bot_settings().get(key, "")).strip())
+    except ValueError:
+        return default
+    return value if low <= value <= high else default
+
+
+def bot_work_hours() -> tuple[int, int]:
+    start = _bot_int_setting("work_start_hour", BOT_WORK_START_HOUR, 0, 23)
+    end = _bot_int_setting("work_end_hour", BOT_WORK_END_HOUR, 1, 24)
+    if start >= end:
+        return BOT_WORK_START_HOUR, BOT_WORK_END_HOUR
+    return start, end
+
+
+def photo_payment_rate() -> int:
+    return _bot_int_setting("photo_payment_rate_sum", PHOTO_PAYMENT_RATE_SUM, 0, 100_000_000)
+
+
 def init_db():
     with connect() as con:
         con.execute("PRAGMA journal_mode=WAL")
@@ -640,6 +690,12 @@ def init_db():
           telegram_id INTEGER PRIMARY KEY,
           added_by INTEGER NOT NULL,
           added_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS bot_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS chat_messages (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -3282,7 +3338,8 @@ async def reply_photo_with_retry(message, photo, attempts=3, **kwargs):
 def bot_is_open(now: datetime | None = None) -> bool:
     """Return whether the bot accepts messages at the Tashkent local time."""
     local_now = (now or datetime.now(timezone.utc)).astimezone(TASHKENT_TIMEZONE)
-    return BOT_WORK_START_HOUR <= local_now.hour < BOT_WORK_END_HOUR
+    start, end = bot_work_hours()
+    return start <= local_now.hour < end
 
 
 async def enforce_working_hours(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3291,8 +3348,8 @@ async def enforce_working_hours(update: Update, context: ContextTypes.DEFAULT_TY
     if update.effective_message:
         await reply_text_with_retry(
             update.effective_message,
-            "⏰ Бот работает ежедневно с 07:00 до 19:00. "
-            "Пожалуйста, отправьте сообщение в рабочее время.",
+            "⏰ Бот работает ежедневно с {:02d}:00 до {:02d}:00. "
+            "Пожалуйста, отправьте сообщение в рабочее время.".format(*bot_work_hours()),
         )
     raise ApplicationHandlerStop
 
@@ -4211,7 +4268,8 @@ def operator_ten_day_photo_report(now: datetime | None = None):
         "date_to": (period_end - timedelta(days=1)).date(),
         "rows": report_rows,
         "total_photos": total_photos,
-        "total_amount": total_photos * PHOTO_PAYMENT_RATE_SUM,
+        "payment_rate": photo_payment_rate(),
+        "total_amount": total_photos * photo_payment_rate(),
     }
 
 
@@ -4236,7 +4294,7 @@ def build_operator_ten_day_report(report_data) -> BytesIO:
             record["maternity_hospital"],
             record["doctor_name"],
             photo_count,
-            photo_count * PHOTO_PAYMENT_RATE_SUM,
+            photo_count * report_data.get("payment_rate", PHOTO_PAYMENT_RATE_SUM),
         ])
         current_row = sheet.max_row
         for cell in sheet[current_row]:
@@ -6245,7 +6303,7 @@ def main():
     # replies are recorded by ChatLoggingBot after Telegram accepts them.
     app.add_handler(MessageHandler(filters.ALL, log_incoming_chat), group=-2)
     # Keep the Render worker alive, but block all Telegram messages outside
-    # 07:00-19:00 in Tashkent. Group -1 runs before commands and conversations.
+    # working hours in Tashkent (the «Настройки» page, default 07:00-19:00). Group -1 runs before commands and conversations.
     app.add_handler(MessageHandler(filters.ALL, enforce_working_hours), group=-1)
     upload = ConversationHandler(entry_points=[
         CommandHandler('send_photo', photo_start),

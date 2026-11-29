@@ -158,7 +158,7 @@ class DictionaryLoginTests(TestCase):
         self.assertEqual(self.client.post(reverse("demo_login", args=["nobody"])).status_code, 404)
 
         response = self.client.post(reverse("demo_login", args=["supervisor"]))
-        self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
         user = get_user_model().objects.get(username="demo-supervisor")
         self.assertFalse(user.has_usable_password())
         self.assertEqual((user.staff_profile.role, user.staff_profile.regions), (SUPERVISOR, "Ташкент"))

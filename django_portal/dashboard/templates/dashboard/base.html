@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="{% static 'dashboard/style.css' %}?v=20261128-ui10">
-<script src="{% static 'dashboard/ui.js' %}?v=20261128-ui10" defer></script>
-<script src="{% static 'dashboard/widgets.js' %}?v=20261128-ui10" defer></script>
-<script src="{% static 'dashboard/photo_panel.js' %}?v=20261128-ui10" defer></script>
-<script src="{% static 'dashboard/photo_viewer.js' %}?v=20261128-ui10" defer></script>
-<script src="{% static 'dashboard/decision_controls.js' %}?v=20261128-ui10" defer></script>
+<link rel="stylesheet" href="{% static 'dashboard/style.css' %}?v=20261129-ui11">
+<script src="{% static 'dashboard/ui.js' %}?v=20261129-ui11" defer></script>
+<script src="{% static 'dashboard/widgets.js' %}?v=20261129-ui11" defer></script>
+<script src="{% static 'dashboard/photo_panel.js' %}?v=20261129-ui11" defer></script>
+<script src="{% static 'dashboard/photo_viewer.js' %}?v=20261129-ui11" defer></script>
+<script src="{% static 'dashboard/decision_controls.js' %}?v=20261129-ui11" defer></script>
 </head>
 <body>
 <div class="nav-progress" aria-hidden="true"></div>
@@ -65,6 +65,10 @@
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6M9 10.5h4"/></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16.5" height="11.5" rx="2.5"/><path d="M15.5 13.7h2"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="m3.5 16.5 5.5-5.5 4 4 7.5-7.5"/><path d="M15 7.5h5.5V13"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
 </svg>
 {% if user.is_authenticated %}
@@ -72,15 +76,16 @@
 <div class="app">
 <aside class="sidebar" id="sidebar" aria-label="Главное меню">
 <div class="sidebar-brand">
-<a class="brand" href="{% url 'dashboard' %}"><span class="brand-mark">N</span><span class="brand-text">Nuppi<small>{{ nav.role_label }}</small></span></a>
+<a class="brand" href="{% url 'home' %}"><span class="brand-mark">N</span><span class="brand-text">Nuppi<small>{{ nav.role_label }}</small></span></a>
 <button type="button" class="sidebar-collapse" data-sidebar-collapse aria-label="Свернуть меню" title="Свернуть меню"><svg class="icon"><use href="#i-collapse"/></svg></button>
 </div>
 <nav class="side-nav">
 <p class="side-label">Работа</p>
+<a class="side-link" href="{% url 'home' %}" data-tip="Главная"{% if section == 'home' %} aria-current="page"{% endif %}><span class="side-icon indigo"><svg class="icon"><use href="#i-home"/></svg></span><span class="side-text">Главная</span></a>
 {% if 'photos.view' in nav.perms %}<a class="side-link" href="{% url 'dashboard' %}" data-tip="Фотографии"{% if section == 'dashboard' or section == 'photo_detail' or section == 'photo_original' or section == 'photo_lookup' %} aria-current="page"{% endif %}><span class="side-icon violet"><svg class="icon"><use href="#i-photo"/></svg></span><span class="side-text">Фотографии</span>{% if nav.review_count %}<span class="side-badge" title="Ждут решения">{{ nav.review_count }}</span>{% endif %}</a>{% endif %}
 {% if 'reports.view' in nav.perms %}<a class="side-link" href="{% url 'reports' %}" data-tip="Отчёты"{% if section == 'reports' %} aria-current="page"{% endif %}><span class="side-icon green"><svg class="icon"><use href="#i-report"/></svg></span><span class="side-text">Отчёты</span></a>{% endif %}
 {% if 'chats.view' in nav.perms %}<a class="side-link" href="{% url 'chat_history' %}" data-tip="Переписка"{% if section == 'chat_history' %} aria-current="page"{% endif %}><span class="side-icon blue"><svg class="icon"><use href="#i-chat"/></svg></span><span class="side-text">Переписка</span></a>{% endif %}
-{% if 'staff.manage' in nav.perms or 'users.manage' in nav.perms or 'audit.view' in nav.perms or 'dictionaries.manage' in nav.perms %}
+{% if 'staff.manage' in nav.perms or 'users.manage' in nav.perms or 'audit.view' in nav.perms or 'dictionaries.manage' in nav.perms or 'settings.manage' in nav.perms %}
 <p class="side-label">Администрирование</p>
 {% if 'staff.manage' in nav.perms %}<a class="side-link" href="{% url 'management' %}" data-tip="Управление"{% if section == 'management' or section == 'edit_employee' %} aria-current="page"{% endif %}><span class="side-icon amber"><svg class="icon"><use href="#i-admin"/></svg></span><span class="side-text">Сотрудники бота</span></a>
 <div class="side-sub">
@@ -91,6 +96,7 @@
 </div>{% endif %}
 {% if 'users.manage' in nav.perms %}<a class="side-link" href="{% url 'users' %}" data-tip="Пользователи и роли"{% if section == 'users' or section == 'user_edit' %} aria-current="page"{% endif %}><span class="side-icon rose"><svg class="icon"><use href="#i-shield"/></svg></span><span class="side-text">Пользователи и роли</span></a>{% endif %}
 {% if 'dictionaries.manage' in nav.perms %}<a class="side-link" href="{% url 'dictionaries' %}" data-tip="Справочники"{% if section == 'dictionaries' %} aria-current="page"{% endif %}><span class="side-icon teal"><svg class="icon"><use href="#i-book"/></svg></span><span class="side-text">Справочники</span></a>{% endif %}
+{% if 'settings.manage' in nav.perms %}<a class="side-link" href="{% url 'settings' %}" data-tip="Настройки"{% if section == 'settings' %} aria-current="page"{% endif %}><span class="side-icon graphite"><svg class="icon"><use href="#i-settings"/></svg></span><span class="side-text">Настройки</span></a>{% endif %}
 {% if 'audit.view' in nav.perms %}<a class="side-link" href="{% url 'journal' %}" data-tip="Журнал действий"{% if section == 'journal' %} aria-current="page"{% endif %}><span class="side-icon slate"><svg class="icon"><use href="#i-journal"/></svg></span><span class="side-text">Журнал действий</span></a>{% endif %}
 {% endif %}
 </nav>

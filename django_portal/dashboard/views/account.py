@@ -93,4 +93,4 @@ def demo_login(request, code):
         raise Http404
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     audit.record(request, "login", f"Быстрый вход для показа: {account['label']}", user=user, demo=True)
-    return redirect("dashboard")
+    return redirect("home")

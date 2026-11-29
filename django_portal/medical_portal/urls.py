@@ -12,6 +12,6 @@ urlpatterns = [
     *([path(f"{ADMIN_PATH}/", admin.site.urls)] if ADMIN_PATH else []),
     # Django использует этот адрес по умолчанию после входа. Оставляем
     # перенаправление как защиту для старых настроек или закладок браузера.
-    path("accounts/profile/", RedirectView.as_view(pattern_name="dashboard", permanent=False)),
+    path("accounts/profile/", RedirectView.as_view(pattern_name="home", permanent=False)),
     path("", include("dashboard.urls")),
 ]

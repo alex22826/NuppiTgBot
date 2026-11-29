@@ -1,6 +1,5 @@
 """Данные и Excel-файлы сводных отчётов."""
 
-import os
 import re
 from datetime import datetime, timedelta
 from io import BytesIO
@@ -11,6 +10,7 @@ from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 from .access import region_condition
+from .bot_settings import current_settings
 from .catalog import load_hospital_renames, resolve_hospital_name
 from .db import database_table_exists, photo_columns
 from .decision_rules import DECISION_REJECTED
@@ -18,8 +18,8 @@ from .periods import full_report_period
 from .photos import is_copy_or_crop_status
 from .text import doctor_search_condition, doctor_search_key, sent_at_local_date
 
-# Оплата за одну принятую фотографию, сум. Тот же параметр читает Telegram-бот.
-PHOTO_PAYMENT_RATE_SUM = int(os.getenv("PHOTO_PAYMENT_RATE_SUM", "100000"))
+# Оплата за одну принятую фотографию, сум, меняется на странице «Настройки»
+# (bot_settings.py); тот же параметр читает Telegram-бот.
 
 
 def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None, regions=None):
@@ -104,6 +104,7 @@ def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None,
         for day, counts in day_counts.items()
     ]
     total_photos = sum(item["photo_count"] for item in daily_rows)
+    payment_rate = current_settings(connection)["photo_payment_rate_sum"]
     total_copies = sum(item["copy_count"] for item in daily_rows)
     return {
         "date_from": date_from,
@@ -113,12 +114,14 @@ def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None,
         "doctor_rows": doctor_rows,
         "total_photos": total_photos,
         "total_copies": total_copies,
-        "total_amount": total_photos * PHOTO_PAYMENT_RATE_SUM,
+        "payment_rate": payment_rate,
+        "total_amount": total_photos * payment_rate,
     }
 
 
 def build_full_ten_day_report(report_data):
     """Создаёт полный сводный Excel в формате предоставленного образца."""
+    payment_rate = report_data["payment_rate"]
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Сводка"
@@ -171,7 +174,7 @@ def build_full_ten_day_report(report_data):
     )
 
     sheet["A5"] = "Ставка за 1 фотографию"
-    sheet["B5"] = PHOTO_PAYMENT_RATE_SUM
+    sheet["B5"] = payment_rate
     sheet["A6"] = "Фотографий всего"
     sheet["A7"] = "Начислено всего"
     sheet["A8"] = "Возможные копии"
@@ -221,7 +224,7 @@ def build_full_ten_day_report(report_data):
         sheet.cell(row, 1, record["date"])
         sheet.cell(row, 2, record["photo_count"])
         sheet.cell(row, 3, record["copy_count"])
-        sheet.cell(row, 4, record["photo_count"] * PHOTO_PAYMENT_RATE_SUM)
+        sheet.cell(row, 4, record["photo_count"] * payment_rate)
         for cell in sheet[row][:4]:
             cell.font = Font(name="Calibri", size=10, color=dark_text)
             cell.alignment = Alignment(vertical="center")
@@ -261,8 +264,8 @@ def build_full_ten_day_report(report_data):
         row = doctor_start_row + offset - 1
         values = [
             offset, record["doctor_name"], record["city"], record["maternity_hospital"],
-            record["photo_count"], record["copy_count"], PHOTO_PAYMENT_RATE_SUM,
-            record["photo_count"] * PHOTO_PAYMENT_RATE_SUM,
+            record["photo_count"], record["copy_count"], payment_rate,
+            record["photo_count"] * payment_rate,
         ]
         for column, value in enumerate(values, start=1):
             cell = sheet.cell(row, column, value)

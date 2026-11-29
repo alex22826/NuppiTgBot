@@ -1,0 +1,47 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Настройки — Nuppi{% endblock %}
+{% block crumbs %}<span>Настройки</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+<div>
+<h1>Настройки</h1>
+<p>Рабочие параметры бота и отчётов. Бот подхватывает изменения сам, в течение минуты, перезапускать его не нужно. Каждое изменение записывается в журнал действий.</p>
+</div>
+</div>
+
+<div class="settings-grid">
+<form method="post" class="panel settings-form" novalidate>{% csrf_token %}
+<section class="settings-block" aria-labelledby="hours-title">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span><div><h2 id="hours-title">Часы работы бота</h2><p>Вне этих часов бот не принимает фото и сообщения и отвечает, когда снова откроется. Время — ташкентское.</p></div></div>
+<label class="field-check settings-check"><input type="checkbox" name="round_the_clock" value="1" data-round-clock{% if round_the_clock %} checked{% endif %}> Круглосуточно</label>
+<div class="settings-hours" data-hours>
+<label class="field"><span>{{ details.work_start_hour.label }}</span><select name="work_start_hour">{% for hour in hours %}{% if hour.value < 24 %}<option value="{{ hour.value }}"{% if hour.value == details.work_start_hour.value %} selected{% endif %}>{{ hour.label }}</option>{% endif %}{% endfor %}</select>{% if errors.work_start_hour %}<small class="field-error">{{ errors.work_start_hour }}</small>{% endif %}</label>
+<span class="settings-dash" aria-hidden="true">—</span>
+<label class="field"><span>{{ details.work_end_hour.label }}</span><select name="work_end_hour">{% for hour in hours %}{% if hour.value > 0 %}<option value="{{ hour.value }}"{% if hour.value == details.work_end_hour.value %} selected{% endif %}>{{ hour.label }}</option>{% endif %}{% endfor %}</select>{% if errors.work_end_hour %}<small class="field-error">{{ errors.work_end_hour }}</small>{% endif %}</label>
+</div>
+<p class="hint settings-source">{% if details.work_start_hour.source == 'site' %}Изменено на сайте: {{ details.work_start_hour.updated_by }}, {{ details.work_start_hour.updated_at }}.{% else %}Сейчас действует значение из файла настроек сервера.{% endif %}</p>
+</section>
+
+<section class="settings-block" aria-labelledby="rate-title">
+<div class="panel-head"><span class="section-icon ok"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span><div><h2 id="rate-title">Оплата за фото</h2><p>Сколько начисляется сотруднику за одно фото, принятое оператором. Используется в отчётах сайта, в Excel и в отчётах бота.</p></div></div>
+<label class="field settings-rate"><span>{{ details.photo_payment_rate_sum.label }}</span><span class="input-suffix"><input name="photo_payment_rate_sum" inputmode="numeric" value="{{ details.photo_payment_rate_sum.value }}" required><b>сум</b></span>{% if errors.photo_payment_rate_sum %}<small class="field-error">{{ errors.photo_payment_rate_sum }}</small>{% endif %}</label>
+<p class="hint settings-source">{% if details.photo_payment_rate_sum.source == 'site' %}Изменено на сайте: {{ details.photo_payment_rate_sum.updated_by }}, {{ details.photo_payment_rate_sum.updated_at }}.{% else %}Сейчас действует значение из файла настроек сервера.{% endif %} Новая ставка применяется ко всем отчётам, в том числе за прошлые дни.</p>
+</section>
+<div class="form-actions"><button><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Сохранить</button></div>
+</form>
+
+<aside class="settings-side">
+<section class="panel bot-status{% if bot_open %} is-open{% elif bot_open is not None %} is-closed{% endif %}" aria-labelledby="bot-status-title">
+<span class="bot-dot" aria-hidden="true"></span>
+<div>
+<h2 id="bot-status-title">{% if bot_open %}Бот сейчас принимает фото{% elif bot_open is not None %}Бот сейчас закрыт{% else %}Проверьте значения в форме{% endif %}</h2>
+{% if hours_label %}<p>Часы работы: {{ hours_label }}. Оплата: {{ rate_display }} сум за принятое фото.</p>{% endif %}
+</div>
+</section>
+<section class="panel" aria-labelledby="server-title">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><div><h2 id="server-title">Настройки сервера</h2><p>Меняются только в файле <code>.env</code> на сервере. Ключи и пароли здесь не показываются.</p></div></div>
+<ul class="server-list">{% for title, value, good in server_settings %}<li><span>{{ title }}</span><span class="tag {% if good %}on{% else %}warn{% endif %}">{{ value }}</span></li>{% endfor %}</ul>
+</section>
+</aside>
+</div>
+{% endblock %}
