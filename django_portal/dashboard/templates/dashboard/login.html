@@ -2,8 +2,9 @@
 {% block title %}Вход — Nuppi{% endblock %}
 {% block guest %}
 <div class="auth">
-<section class="auth-scene" aria-hidden="true">
+<section class="auth-scene" aria-hidden="true" data-parallax>
 <div class="auth-brand"><span class="brand-mark">N</span><span>Nuppi</span></div>
+<div class="scene-stage">
 <svg class="warehouse" viewBox="0 0 640 520" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <defs>
 <linearGradient id="wh-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
@@ -30,35 +31,59 @@
 <g class="scanner"><path class="wh-line" d="M321 300V350M308 300H334"/><path class="scan-beam" d="M321 352L300 404M321 352L342 404"/></g>
 <g class="route"><circle cx="160" cy="470" r="3"/><circle cx="220" cy="470" r="3"/><circle cx="280" cy="470" r="3"/><circle cx="340" cy="470" r="3"/><circle cx="400" cy="470" r="3"/><circle cx="460" cy="470" r="3"/></g>
 </svg>
+<div class="scene-chip chip-ok"><span class="chip-icon"><svg class="icon"><use href="#i-check"/></svg></span><span><b>Фото принято</b><small>Роддом №4 · Ташкент</small></span></div>
+<div class="scene-chip chip-scan"><span class="chip-icon"><span class="chip-spin"></span></span><span><b>ИИ проверяет фото</b><small>код, дата, монтаж</small></span></div>
+<div class="scene-chip chip-report"><span class="chip-icon"><svg class="icon"><use href="#i-report"/></svg></span><span><b>Отчёт за 10 дней</b><small>Excel готов к выгрузке</small></span></div>
+</div>
 <div class="auth-caption">
 <h2>Фотоотчёты и продажи<br>в одной панели</h2>
-<p>Проверка фото от сотрудников, отчёты по регионам и журнал всех действий.</p>
+<ul class="auth-points">
+<li><svg class="icon"><use href="#i-check-circle"/></svg>Проверка фото от сотрудников — вручную и с ИИ</li>
+<li><svg class="icon"><use href="#i-report"/></svg>Отчёты Excel по регионам, компаниям и территориям</li>
+<li><svg class="icon"><use href="#i-shield"/></svg>Роли, доступ по регионам и журнал всех действий</li>
+</ul>
 </div>
 </section>
 
 <section class="auth-side">
-<div class="auth-card">
-<div class="auth-brand mobile-only"><span class="brand-mark">N</span><span>Nuppi</span></div>
-<h1>Вход в панель</h1>
-<p class="muted">Введите логин и пароль, которые выдал администратор.</p>
-{% if request.GET.csrf %}<p class="error">Страница входа устарела. Введите логин и пароль ещё раз.</p>{% endif %}
-<form method="post" class="auth-form" id="login-form">{% csrf_token %}
-{% if form.non_field_errors %}<p class="error" role="alert">{{ form.non_field_errors|join:" " }}</p>{% endif %}
-<label class="field"><span>Логин</span><span class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><input name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" autofocus required></span></label>
-<label class="field"><span>Пароль</span><span class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><input type="password" name="password" autocomplete="current-password" required data-password><button type="button" class="pass-toggle" data-pass-toggle aria-label="Показать пароль" title="Показать пароль"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button></span></label>
+<div class="auth-mobile-head" aria-hidden="true">
+<div class="auth-brand"><span class="brand-mark">N</span><span>Nuppi</span></div>
+<p>Фотоотчёты и продажи в одной панели</p>
+</div>
+<div class="auth-card{% if form.errors %} has-error{% endif %}">
+<span class="auth-eyebrow stg" style="--d:0"><span class="dot"></span>{{ greeting }}</span>
+<h1 class="stg" style="--d:1">Вход в панель</h1>
+<p class="muted auth-lead stg" style="--d:2">Введите логин и пароль, которые выдал администратор.</p>
+{% if request.GET.csrf %}<div class="auth-alert warn" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Страница входа устарела. Введите логин и пароль ещё раз.</span></div>{% endif %}
+<form method="post" class="auth-form" id="login-form" novalidate data-login-form>{% csrf_token %}
+{% if form.non_field_errors %}<div class="auth-alert" role="alert" id="login-error"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>{{ form.non_field_errors|join:" " }}</span></div>{% endif %}
+<div class="field stg" style="--d:3">
+<label for="login-username">Логин</label>
+<span class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><input id="login-username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="150" required{% if not form.username.value %} autofocus{% endif %}{% if form.errors %} aria-invalid="true" aria-describedby="login-error"{% endif %}></span>
+<small class="field-note" data-empty-note{% if not form.username.errors %} hidden{% endif %}>Введите логин.</small>
+</div>
+<div class="field stg" style="--d:4">
+<div class="label-row"><label for="login-password">Пароль</label><button type="button" class="link-btn" data-forgot aria-expanded="false" aria-controls="forgot-note">Забыли пароль?</button></div>
+<span class="input-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><input id="login-password" type="password" name="password" autocomplete="current-password" required data-password{% if form.username.value %} autofocus{% endif %}{% if form.errors %} aria-invalid="true" aria-describedby="login-error"{% endif %}><button type="button" class="pass-toggle" data-pass-toggle aria-label="Показать пароль" title="Показать пароль"><svg class="icon icon-eye" aria-hidden="true"><use href="#i-eye"/></svg><svg class="icon icon-eye-off" aria-hidden="true"><use href="#i-eye-off"/></svg></button></span>
+<small class="field-note" data-empty-note{% if not form.password.errors %} hidden{% endif %}>Введите пароль.</small>
+<small class="field-note caps-note" data-caps-note hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Включён Caps Lock</small>
+<div class="forgot-note" id="forgot-note" hidden><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg><span>Пароль сбрасывает администратор в разделе «Пользователи и роли». Напишите ему — он выдаст новый, а сменить его на свой можно в «Мой аккаунт».</span></div>
+</div>
+<label class="remember stg" style="--d:5"><input type="checkbox" name="remember" value="1"{% if remember %} checked{% endif %}><span class="remember-box" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span><span>Запомнить меня на {{ remember_days }} дней</span></label>
 {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-<button class="auth-submit">Войти</button>
+<button class="auth-submit stg" style="--d:6" data-login-submit><span class="auth-submit-text">Войти</span><span class="auth-submit-busy">Входим…</span><span class="spinner" aria-hidden="true"></span><svg class="icon auth-submit-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
 </form>
 {% if demo_accounts %}
-<div class="quick-login">
+<div class="quick-login stg" style="--d:7">
 <div class="quick-divider"><span>или быстрый вход для показа</span></div>
 <div class="quick-grid">{% for account in demo_accounts %}
 <form method="post" action="{% url 'demo_login' account.code %}" data-quick-role="{{ account.code }}">{% csrf_token %}
-<button class="quick-btn {{ account.code }}"><span class="quick-icon"><svg class="icon" aria-hidden="true"><use href="#i-{{ account.icon }}"/></svg></span><span class="quick-text"><b>{{ account.label }}</b><small>{{ account.hint }}</small></span><svg class="icon quick-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+<button class="quick-btn {{ account.code }}"><span class="quick-icon"><svg class="icon" aria-hidden="true"><use href="#i-{{ account.icon }}"/></svg></span><span class="quick-text"><b>{{ account.label }}</b><small>{{ account.hint }}</small></span><span class="spinner" aria-hidden="true"></span><svg class="icon quick-arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
 </form>{% endfor %}</div>
 <p class="hint quick-note">Каждая кнопка открывает панель с правами этой роли — удобно показать, кто что видит.</p>
 </div>
 {% endif %}
+<p class="auth-secure stg" style="--d:8"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>После {{ max_attempts }} неверных паролей вход по логину закрывается на {{ lockout_minutes }} мин.</p>
 </div>
 <p class="auth-foot muted">© Nuppi · данные хранятся на сервере компании</p>
 </section>

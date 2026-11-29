@@ -8,13 +8,15 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.views import LoginView
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .. import audit
+from .. import audit, login_guard
 from ..access import staff_profile, user_regions, user_role
 from ..forms import GuardedAuthenticationForm
 from ..models import StaffProfile
 from ..roles import ADMIN, PERMISSIONS, PHOTO_OPERATOR, ROLES, SUPERVISOR, role_label
+from .home import greeting
 
 
 @login_required
@@ -70,8 +72,23 @@ class NuppiLoginView(LoginView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["demo_accounts"] = demo_accounts()
+        context.update(
+            demo_accounts=demo_accounts(),
+            greeting=greeting(timezone.now()),
+            # После ошибки галочка остаётся такой, как её оставили.
+            remember=self.request.method != "POST" or bool(self.request.POST.get("remember")),
+            remember_days=max(1, settings.SESSION_COOKIE_AGE // 86400),
+            max_attempts=login_guard.MAX_ATTEMPTS,
+            lockout_minutes=login_guard.LOCKOUT_MINUTES,
+        )
         return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if not self.request.POST.get("remember"):
+            # Чужой или общий компьютер: вход живёт до закрытия браузера.
+            self.request.session.set_expiry(0)
+        return response
 
 
 @require_POST
