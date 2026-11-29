@@ -1,0 +1,80 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Врачи — Nuppi{% endblock %}
+{% block crumbs %}<a href="{% url 'dictionaries' %}">Справочники</a><span>Врачи</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+<div>
+<h1>Врачи</h1>
+<p>Сотрудники пишут ФИО врача в боте вручную, поэтому один врач встречается в разных написаниях и в отчётах попадает в разные строки. Здесь их можно объединить и завести справочник правильных ФИО.</p>
+</div>
+</div>
+{% if database_error %}<p class="error">{{ database_error }}</p>{% endif %}
+
+<div class="period-summary doctor-stats" aria-label="Врачи в цифрах">
+<div class="ps-item"><span class="ps-label">Разных ФИО в фото</span><b>{{ name_count }}</b></div>
+<div class="ps-item review"><span class="ps-label">Похожие написания</span><b>{{ group_count }}</b></div>
+<div class="ps-item"><span class="ps-label">В справочнике</span><b>{{ doctors|length }}</b></div>
+<div class="ps-item"><span class="ps-label">Нет в справочнике</span><b>{{ missing_count }}</b></div>
+</div>
+
+<section class="panel manage-section" id="variants" aria-labelledby="variants-title">
+<div class="panel-head"><span class="section-icon warn"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></span><div><h2 id="variants-title">Похожие написания</h2><p>Внутри одного города. Отметьте написания одного и того же врача и проверьте правильное ФИО: во всех этих фото, визитах и заданиях имя заменится. Отменить объединение нельзя, но оно записывается в журнал вместе со старыми написаниями.</p></div></div>
+{% if groups %}<div class="variant-list">{% for group in groups %}
+<form class="variant-card" method="post" action="{% url 'doctor_merge' %}" onsubmit="return confirm('Заменить выбранные написания на «' + this.elements.target.value + '» во всех фото города {{ group.city_label|escapejs }}?')">{% csrf_token %}
+<input type="hidden" name="city" value="{{ group.city }}">
+<div class="variant-head"><span class="tag">{{ group.city_label }}</span><span class="hint">{{ group.total }} фото</span>{% if group.in_dictionary %}<span class="tag on">есть в справочнике</span>{% endif %}</div>
+<ul class="variant-names">{% for item in group.variants %}<li><label class="field-check"><input type="checkbox" name="variants" value="{{ item.name }}" checked> <span class="variant-name">{{ item.name }}</span></label><a class="hint" href="{% url 'dashboard' %}?doctor={{ item.name|urlencode }}">{{ item.photos }} фото</a></li>{% endfor %}</ul>
+<div class="variant-target">
+<label class="field"><span>Правильное ФИО</span><input name="target" value="{{ group.suggested }}" required maxlength="200" list="variants-{{ forloop.counter }}"></label>
+<datalist id="variants-{{ forloop.counter }}">{% for item in group.variants %}<option value="{{ item.name }}">{% endfor %}</datalist>
+{% if not group.in_dictionary %}<label class="field-check"><input type="checkbox" name="add_to_dictionary" value="1" checked> Добавить в справочник</label>{% endif %}
+<button class="btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Объединить</button>
+</div>
+</form>{% endfor %}</div>
+{% if group_count > groups|length %}<p class="hint" style="margin-top:12px">Показаны {{ groups|length }} самых частых групп из {{ group_count }}. После объединения появятся следующие.</p>{% endif %}
+{% else %}<div class="att-empty"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Похожих написаний не найдено.</div>{% endif %}
+</section>
+
+<section class="panel manage-section" id="doctors" aria-labelledby="doctors-title" style="margin-top:20px">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg></span><div><h2 id="doctors-title">Справочник врачей</h2><p>Правильные ФИО. Регион и роддом помогают отличить однофамильцев.</p></div></div>
+<form class="dict-add" method="post" action="{% url 'dictionary_add' 'doctor' %}">{% csrf_token %}
+<label class="field dict-wide"><span>ФИО врача</span><input name="full_name" required maxlength="200" placeholder="Например: Иванова Анна Сергеевна"></label>
+<label class="field"><span>Регион</span><select name="region"><option value="">Любой</option>{% for region in regions %}<option value="{{ region.pk }}">{{ region.name }}</option>{% endfor %}</select></label>
+<label class="field"><span>Роддом</span><input name="hospital" maxlength="200" placeholder="Необязательно"></label>
+<div><button><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button></div>
+</form>
+{% if doctors %}<div class="table-wrap has-menus" style="margin-top:12px"><table data-sortable>
+<thead><tr><th data-sort="text">ФИО</th><th data-sort="text">Регион</th><th class="hide-sm" data-sort="text">Роддом</th><th class="num" data-sort="num">Фото</th><th data-sort="text">Статус</th><th></th></tr></thead>
+<tbody>{% for doctor in doctors %}<tr{% if not doctor.is_active %} class="row-off"{% endif %}>
+<td data-value="{{ doctor.full_name }}"><b>{{ doctor.full_name }}</b></td>
+<td>{{ doctor.region.name|default:"любой" }}</td>
+<td class="hide-sm">{{ doctor.hospital|default:"—" }}</td>
+<td class="num">{% if doctor.photos %}<a href="{% url 'dashboard' %}?doctor={{ doctor.full_name|urlencode }}">{{ doctor.photos }}</a>{% else %}0{% endif %}</td>
+<td>{% if doctor.is_active %}<span class="tag on">Активен</span>{% else %}<span class="tag off">Скрыт</span>{% endif %}</td>
+<td><div class="cell-actions"><details class="menu"><summary class="btn btn-ghost btn-sm icon-only" title="Изменить" aria-label="Изменить {{ doctor.full_name }}"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></summary>
+<div class="menu-list dict-edit"><form method="post" action="{% url 'dictionary_edit' 'doctor' doctor.pk %}">{% csrf_token %}
+<label class="field"><span>ФИО</span><input name="full_name" value="{{ doctor.full_name }}" required maxlength="200"></label>
+<label class="field"><span>Регион</span><select name="region"><option value="">Любой</option>{% for region in regions %}<option value="{{ region.pk }}"{% if region.pk == doctor.region_id %} selected{% endif %}>{{ region.name }}</option>{% endfor %}</select></label>
+<label class="field"><span>Роддом</span><input name="hospital" value="{{ doctor.hospital }}" maxlength="200"></label>
+<label class="field-check"><input type="checkbox" name="is_active"{% if doctor.is_active %} checked{% endif %}> Активен</label>
+<button class="btn-sm">Сохранить</button></form>
+<hr class="menu-sep"><form method="post" action="{% url 'dictionary_delete' 'doctor' doctor.pk %}" onsubmit="return confirm('Удалить врача «{{ doctor.full_name|escapejs }}» из справочника? Фото не изменятся.')">{% csrf_token %}<button class="menu-item danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Удалить</button></form></div></details></div></td>
+</tr>{% endfor %}</tbody>
+</table></div>{% else %}<p class="hint" style="margin-top:12px">Справочник пуст. Добавьте врачей вручную или из списка ниже.</p>{% endif %}
+</section>
+
+<section class="panel manage-section" id="missing" aria-labelledby="missing-title" style="margin-top:20px">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><div><h2 id="missing-title">Врачи из фото, которых нет в справочнике</h2><p>Сначала самые частые. Нажмите «Добавить», если написание правильное.</p></div></div>
+{% if missing %}<div class="table-wrap"><table data-sortable>
+<thead><tr><th data-sort="text">ФИО в фото</th><th data-sort="text">Город</th><th class="num" data-sort="num">Фото</th><th></th></tr></thead>
+<tbody>{% for item in missing %}<tr>
+<td data-value="{{ item.name }}">{{ item.name }}</td>
+<td>{{ item.city_label }}</td>
+<td class="num"><a href="{% url 'dashboard' %}?doctor={{ item.name|urlencode }}">{{ item.photos }}</a></td>
+<td><form class="inline-form" method="post" action="{% url 'dictionary_add' 'doctor' %}">{% csrf_token %}<input type="hidden" name="full_name" value="{{ item.name }}">{% if item.region %}<input type="hidden" name="region" value="{{ item.region.pk }}">{% endif %}<button class="btn-secondary btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button></form></td>
+</tr>{% endfor %}</tbody>
+</table></div>
+{% if missing_count > missing|length %}<p class="hint" style="margin-top:12px">Показаны {{ missing|length }} из {{ missing_count }}.</p>{% endif %}
+{% else %}<p class="hint">Все врачи из фото уже в справочнике.</p>{% endif %}
+</section>
+{% endblock %}

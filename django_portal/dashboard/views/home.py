@@ -5,17 +5,19 @@ import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 from datetime import timezone as datetime_timezone
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.utils import timezone
 
-from ..access import has_perm, region_condition, staff_profile, user_regions
+from ..access import has_perm, location_condition, region_condition, staff_profile
 from ..audit import DANGEROUS_ACTIONS, action_label
 from ..bot_settings import bot_open_now, current_settings, hours_label
 from ..db import bot_database, database_table_exists, photo_columns
 from ..decision_rules import DECISION_ACCEPTED, DECISION_REJECTED, DECISION_REVIEW
 from ..models import AuditEvent
+from ..scope import request_scope
 from ..text import format_sent_at, sent_at_local_date
 
 logger = logging.getLogger(__name__)
@@ -71,7 +73,7 @@ def _flags(row):
     return flags
 
 
-def photo_summary(connection, regions, now):
+def photo_summary(connection, regions, now, locations=None):
     """Все цифры главной одним проходом по фото за месяц и последние две недели."""
     local_now = timezone.localtime(now)
     today = local_now.date()
@@ -94,8 +96,12 @@ def photo_summary(connection, regions, now):
         )
     else:
         checks_join, decision = "", f"'{DECISION_REVIEW}'"
-    region_sql, region_params = region_condition(regions)
-    region_where = f" AND {region_sql}" if region_sql else ""
+    scope_parts, region_params = [], []
+    for sql, params in (region_condition(regions), location_condition(locations, hospital)):
+        if sql:
+            scope_parts.append(sql)
+            region_params.extend(params)
+    region_where = "".join(f" AND {part}" for part in scope_parts)
     base = f"""FROM photos AS p
                LEFT JOIN users AS sender ON sender.telegram_id = p.sender_telegram_id
                {checks_join}"""
@@ -246,14 +252,20 @@ def greeting(now):
 def home(request):
     now = timezone.now()
     local_now = timezone.localtime(now)
-    regions = user_regions(request.user)
+    scope = request_scope(request)
+    regions = scope.regions
     profile = staff_profile(request.user)
+    scope_params = {
+        name: item.pk for name, item in (("company", scope.company), ("territory", scope.territory)) if item
+    }
     context = {
         "greeting": greeting(now),
         "display_name": (profile.full_name if profile and profile.full_name else request.user.get_username()),
         "today_label": f"{WEEKDAYS[local_now.weekday()]}, {local_now.day} {MONTHS[local_now.month - 1]} {local_now.year}",
         "month_label": MONTHS_NOMINATIVE[local_now.month - 1],
         "regions": regions or [],
+        "scope": scope,
+        "scope_prefix": urlencode(scope_params) + "&" if scope_params else "",
         "can_photos": has_perm(request.user, "photos.view"),
         "can_reports": has_perm(request.user, "reports.view"),
         "can_settings": has_perm(request.user, "settings.manage"),
@@ -265,7 +277,7 @@ def home(request):
     else:
         try:
             if context["can_photos"] and database_table_exists(connection, "photos"):
-                context["summary"] = photo_summary(connection, regions, now)
+                context["summary"] = photo_summary(connection, regions, now, scope.locations)
             context["medics_active"] = active_medics(connection, regions)
             bot = current_settings(connection)
         except sqlite3.Error:

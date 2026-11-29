@@ -125,3 +125,63 @@ class RejectReason(models.Model):
 
     def __str__(self):
         return self.text
+
+
+class Territory(models.Model):
+    """Территория внутри региона (ТЗ, 5.3): группа роддомов одного представителя или района."""
+
+    name = models.CharField("Название", max_length=200)
+    region = models.ForeignKey(Region, on_delete=models.CASCADE, related_name="territories")
+    is_active = models.BooleanField("Активна", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["region__name", "name"]
+        verbose_name = "территория"
+        verbose_name_plural = "территории"
+        constraints = [
+            models.UniqueConstraint(fields=["region", "name"], name="unique_territory_in_region"),
+        ]
+
+    def __str__(self):
+        return f"{self.region.name} · {self.name}"
+
+
+class HospitalTerritory(models.Model):
+    """К какой территории относится роддом. Роддома живут в базе бота, поэтому связь — по названию."""
+
+    city = models.CharField("Город", max_length=200)
+    hospital = models.CharField("Роддом", max_length=200)
+    territory = models.ForeignKey(Territory, on_delete=models.CASCADE, related_name="hospitals")
+
+    class Meta:
+        ordering = ["city", "hospital"]
+        verbose_name = "роддом территории"
+        verbose_name_plural = "роддома территорий"
+        constraints = [
+            models.UniqueConstraint(fields=["city", "hospital"], name="unique_hospital_territory"),
+        ]
+
+    def __str__(self):
+        return f"{self.city} · {self.hospital} → {self.territory.name}"
+
+
+class Doctor(models.Model):
+    """Врач из справочника: правильное написание ФИО, регион и роддом."""
+
+    full_name = models.CharField("ФИО", max_length=200)
+    region = models.ForeignKey(Region, null=True, blank=True, on_delete=models.SET_NULL, related_name="doctors")
+    hospital = models.CharField("Роддом", max_length=200, blank=True)
+    is_active = models.BooleanField("Активен", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["full_name"]
+        verbose_name = "врач"
+        verbose_name_plural = "врачи"
+        constraints = [
+            models.UniqueConstraint(fields=["full_name", "region"], name="unique_doctor_in_region"),
+        ]
+
+    def __str__(self):
+        return self.full_name

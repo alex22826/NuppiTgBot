@@ -31,7 +31,9 @@ MEDICS = [
     (1002, "Юсупов Бахтиёр", "Ташкент", ["Роддом №6"]),
     (1003, "Рахимова Малика", "Самарканд", ["Областной перинатальный центр"]),
 ]
-DOCTORS = ["Азизова Нигора", "Ким Елена", "Тураева Шахноза", "Мирзаев Отабек", "Сафарова Гулнора"]
+# Несколько опечаток в ФИО — так в жизни пишут медики; их видно на странице «Врачи».
+DOCTORS = ["Азизова Нигора", "Ким Елена", "Тураева Шахноза", "Мирзаев Отабек", "Сафарова Гулнора",
+           "азизова  нигора", "Тураева Шахназа"]
 STATUSES = [
     "Нет явных признаков",
     "Нет явных признаков",
@@ -244,6 +246,7 @@ class SiteSnapshot:
             "/users/": "users.html",
             "/journal/": "journal.html",
             "/dictionaries/": "dictionaries.html",
+            "/dictionaries/doctors/": "doctors.html",
             "/account/": "account.html",
             "/settings/": "settings.html",
         }
@@ -391,7 +394,14 @@ def main() -> None:
         import django
 
         django.setup()
-        from dashboard.models import StaffProfile
+        from dashboard.models import (
+            Company,
+            Doctor,
+            HospitalTerritory,
+            Region,
+            StaffProfile,
+            Territory,
+        )
         from django.contrib.auth import get_user_model
         from django.core.management import call_command
         from django.test import Client
@@ -407,6 +417,13 @@ def main() -> None:
             StaffProfile.objects.create(user=user, full_name=full_name, role=role, regions=regions)
             team[username] = user
         StaffProfile.objects.create(user=admin, full_name="Демо Владелец", role="owner")
+        # Выдуманная компания и территория — чтобы были видны фильтры по ним.
+        company = Company.objects.create(name="Демо-компания")
+        Region.objects.filter(name="Ташкент").update(company=company)
+        centre = Territory.objects.create(name="Центр", region=Region.objects.get(name="Ташкент"))
+        for hospital in ("Роддом №1", "Роддом №4"):
+            HospitalTerritory.objects.create(city="Ташкент", hospital=hospital, territory=centre)
+        Doctor.objects.create(full_name="Ким Елена", region=Region.objects.get(name="Ташкент"))
 
         def client_for(user):
             client = Client()

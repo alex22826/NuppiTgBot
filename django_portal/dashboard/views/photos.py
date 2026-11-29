@@ -14,6 +14,7 @@ from .. import audit
 from ..access import (
     has_perm,
     is_creator,
+    location_condition,
     permission_required,
     photo_in_scope,
     region_allowed,
@@ -60,6 +61,7 @@ from ..photos import (
     resolve_original_photo,
 )
 from ..qr_codes import QR_REGION_CODE_PATTERN, canonical_qr_data, qr_code_status
+from ..scope import request_scope
 from ..similar import find_similar_photos, photo_checks_summary
 from ..text import (
     decode_photo_location,
@@ -79,7 +81,7 @@ def dashboard(request):
     return render(request, "dashboard/dashboard.html", photo_list_context(request))
 
 
-FILTER_PARAMETERS = ("q", "city", "hospital", "doctor", "medic", "date_from", "date_to")
+FILTER_PARAMETERS = ("q", "company", "territory", "city", "hospital", "doctor", "medic", "date_from", "date_to")
 
 # Сортировка списка: ключ из адреса → (подпись, ORDER BY). Только из этого списка,
 # поэтому значение из запроса никогда не попадает в SQL напрямую.
@@ -121,7 +123,9 @@ def photo_list_context(request):
     """Фильтры, счётчики и страница фото — общие для «Фотографий» и «Отчётов»."""
     creator_view = is_creator(request.user)
     # Руководитель видит только свои регионы: фото, счётчики, списки и выгрузки.
-    allowed_regions = user_regions(request.user)
+    # Выбранная компания сужает регионы, территория — роддома.
+    scope = request_scope(request)
+    allowed_regions = scope.regions
     region_sql, region_params = region_condition(allowed_regions)
     connection = bot_database()
     if not connection:
@@ -253,6 +257,10 @@ def photo_list_context(request):
         if region_sql:
             scope_conditions.append(region_sql)
             scope_parameters.extend(region_params)
+        location_sql, location_params = location_condition(scope.locations, photo_hospital)
+        if location_sql:
+            scope_conditions.append(location_sql)
+            scope_parameters.extend(location_params)
         if city:
             scope_conditions.append("sender.city = ?")
             scope_parameters.append(city)
@@ -429,6 +437,8 @@ def photo_list_context(request):
     medic_names = {str(row["telegram_id"]): row["full_name"] for row in medic_options}
     filter_chips = active_filter_chips(request, {
         "q": ("Поиск", search_text),
+        "company": ("Компания", scope.company.name if scope.company else ""),
+        "territory": ("Территория", scope.territory.name if scope.territory else ""),
         "city": ("Город", city),
         "hospital": ("Роддом", hospital),
         "doctor": ("Врач", selected_doctor),
@@ -490,6 +500,7 @@ def photo_list_context(request):
         "has_filters": any(request.GET.get(name) for name in FILTER_PARAMETERS),
         "is_creator": creator_view,
         "return_to": request.get_full_path(),
+        "scope": scope,
     }
 
 

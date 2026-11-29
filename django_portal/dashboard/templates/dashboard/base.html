@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="{% static 'dashboard/style.css' %}?v=20261129-ui11">
-<script src="{% static 'dashboard/ui.js' %}?v=20261129-ui11" defer></script>
-<script src="{% static 'dashboard/widgets.js' %}?v=20261129-ui11" defer></script>
-<script src="{% static 'dashboard/photo_panel.js' %}?v=20261129-ui11" defer></script>
-<script src="{% static 'dashboard/photo_viewer.js' %}?v=20261129-ui11" defer></script>
-<script src="{% static 'dashboard/decision_controls.js' %}?v=20261129-ui11" defer></script>
+<link rel="stylesheet" href="{% static 'dashboard/style.css' %}?v=20261129-ui12">
+<script src="{% static 'dashboard/ui.js' %}?v=20261129-ui12" defer></script>
+<script src="{% static 'dashboard/widgets.js' %}?v=20261129-ui12" defer></script>
+<script src="{% static 'dashboard/photo_panel.js' %}?v=20261129-ui12" defer></script>
+<script src="{% static 'dashboard/photo_viewer.js' %}?v=20261129-ui12" defer></script>
+<script src="{% static 'dashboard/decision_controls.js' %}?v=20261129-ui12" defer></script>
 </head>
 <body>
 <div class="nav-progress" aria-hidden="true"></div>
@@ -95,7 +95,7 @@
 {% if 'photos.delete' in nav.perms %}<a href="{% url 'management' %}#cleanup"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Удаление фото</a>{% endif %}
 </div>{% endif %}
 {% if 'users.manage' in nav.perms %}<a class="side-link" href="{% url 'users' %}" data-tip="Пользователи и роли"{% if section == 'users' or section == 'user_edit' %} aria-current="page"{% endif %}><span class="side-icon rose"><svg class="icon"><use href="#i-shield"/></svg></span><span class="side-text">Пользователи и роли</span></a>{% endif %}
-{% if 'dictionaries.manage' in nav.perms %}<a class="side-link" href="{% url 'dictionaries' %}" data-tip="Справочники"{% if section == 'dictionaries' %} aria-current="page"{% endif %}><span class="side-icon teal"><svg class="icon"><use href="#i-book"/></svg></span><span class="side-text">Справочники</span></a>{% endif %}
+{% if 'dictionaries.manage' in nav.perms %}<a class="side-link" href="{% url 'dictionaries' %}" data-tip="Справочники"{% if section == 'dictionaries' or section == 'doctors' %} aria-current="page"{% endif %}><span class="side-icon teal"><svg class="icon"><use href="#i-book"/></svg></span><span class="side-text">Справочники</span></a>{% endif %}
 {% if 'settings.manage' in nav.perms %}<a class="side-link" href="{% url 'settings' %}" data-tip="Настройки"{% if section == 'settings' %} aria-current="page"{% endif %}><span class="side-icon graphite"><svg class="icon"><use href="#i-settings"/></svg></span><span class="side-text">Настройки</span></a>{% endif %}
 {% if 'audit.view' in nav.perms %}<a class="side-link" href="{% url 'journal' %}" data-tip="Журнал действий"{% if section == 'journal' %} aria-current="page"{% endif %}><span class="side-icon slate"><svg class="icon"><use href="#i-journal"/></svg></span><span class="side-text">Журнал действий</span></a>{% endif %}
 {% endif %}

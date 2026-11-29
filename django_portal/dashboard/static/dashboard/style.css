@@ -1739,3 +1739,26 @@ a.bot-pill[href]:hover { border-color: var(--line-strong); box-shadow: var(--sha
 @media (prefers-reduced-motion: reduce) {
   .day-bar, .rb-fill, .kpi, .home-grid > .panel, .home-events, .is-open .bot-dot::after { animation: none; }
 }
+
+/* ================= Версия 10: компании, территории, врачи ================= */
+.home-scope { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.home-scope .field { width: 220px; }
+.select-sm { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13.5px; max-width: 220px; }
+.dict-tab .icon { width: 15px; height: 15px; margin-left: 2px; }
+.doctor-stats { margin-bottom: 18px; }
+.variant-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.variant-card { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); animation: rise .35s var(--ease) both; }
+.variant-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.variant-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.variant-names li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); }
+.variant-names .field-check { font-weight: 600; min-width: 0; }
+.variant-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.variant-names a.hint { white-space: nowrap; text-decoration: none; }
+.variant-names a.hint:hover { color: var(--brand); }
+.variant-target { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.variant-target .field { flex: 1 1 200px; }
+.variant-target .field-check { font-size: 13px; padding-bottom: 9px; }
+@media (max-width: 640px) {
+  .variant-list { grid-template-columns: minmax(0, 1fr); }
+  .home-scope .field { width: 100%; }
+}

@@ -11,7 +11,7 @@ from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Font, PatternFill
 
 from .. import audit
-from ..access import permission_required, region_condition, user_regions
+from ..access import location_condition, permission_required, region_condition
 from ..db import bot_database, database_table_exists, photo_columns
 from ..decision_rules import DECISION_ACCEPTED
 from ..periods import requested_period
@@ -22,6 +22,7 @@ from ..reports import (
     full_ten_day_report_data,
     rejected_photo_report_data,
 )
+from ..scope import request_scope
 from ..text import (
     doctor_search_condition,
     doctor_search_key,
@@ -54,19 +55,24 @@ def export_full_ten_day_report(request):
     if not connection:
         raise Http404
     selected_date_from, selected_date_to = requested_period(request)
+    scope = request_scope(request)
     with connection:
         report_data = full_ten_day_report_data(
             connection,
             date_from=selected_date_from,
             date_to=selected_date_to,
-            regions=user_regions(request.user),
+            regions=scope.regions,
+            locations=scope.locations,
+            scope_label=scope.label,
         )
     output = build_full_ten_day_report(report_data)
     date_from = report_data["date_from"].strftime("%d.%m.%Y")
     date_to = report_data["date_to"].strftime("%d.%m.%Y")
-    audit.record(request, "export", f"Полный отчёт по принятым фото за {date_from} — {date_to}",
+    scope_note = f" ({scope.label})" if scope.label else ""
+    audit.record(request, "export", f"Полный отчёт по принятым фото за {date_from} — {date_to}{scope_note}",
                  object_type="report", object_id="full", date_from=date_from, date_to=date_to)
-    filename = f"Полный_отчет_{date_from}-{date_to}.xlsx"
+    suffix = f"_{safe_excel_filename(scope.file_suffix)}" if scope.file_suffix else ""
+    filename = f"Полный_отчет{suffix}_{date_from}-{date_to}.xlsx"
     response = HttpResponse(
         output.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -92,6 +98,7 @@ def export_rejected_photo_report(request):
     selected_doctor = request.GET.get("doctor", "").strip()[:200]
     if not doctor_search_key(selected_doctor):
         selected_doctor = ""
+    scope = request_scope(request)
     with connection:
         report_data = rejected_photo_report_data(
             connection,
@@ -101,7 +108,8 @@ def export_rejected_photo_report(request):
             hospital=hospital,
             medic=selected_medic,
             doctor=selected_doctor,
-            regions=user_regions(request.user),
+            regions=scope.regions,
+            locations=scope.locations,
         )
     output = build_rejected_photo_report(report_data)
     date_from = report_data["date_from"].strftime("%d.%m.%Y")
@@ -160,10 +168,15 @@ def export_photos(request):
         if city:
             conditions.append("sender.city = ?")
             parameters.append(city)
-        region_sql, region_params = region_condition(user_regions(request.user))
+        scope = request_scope(request)
+        region_sql, region_params = region_condition(scope.regions)
         if region_sql:
             conditions.append(region_sql)
             parameters.extend(region_params)
+        location_sql, location_params = location_condition(scope.locations, photo_hospital)
+        if location_sql:
+            conditions.append(location_sql)
+            parameters.extend(location_params)
         if hospital:
             conditions.append(f"{photo_hospital} = ?")
             parameters.append(hospital)

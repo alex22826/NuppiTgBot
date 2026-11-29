@@ -37,12 +37,15 @@ ACTIONS = {
     "dictionary_edit": ("Изменён справочник", "Справочники"),
     "dictionary_delete": ("Удалено из справочника", "Справочники"),
     "settings_change": ("Изменены настройки", "Настройки"),
+    "doctor_merge": ("Объединены написания врача", "Справочники"),
 }
 
 ACTION_GROUPS = sorted({group for _, group in ACTIONS.values()})
 
 # Действия, которые меняют или удаляют данные, подсвечиваются в журнале.
-DANGEROUS_ACTIONS = {"photo_delete", "photos_bulk_delete", "employee_delete", "employee_photos_delete"}
+DANGEROUS_ACTIONS = {
+    "photo_delete", "photos_bulk_delete", "employee_delete", "employee_photos_delete", "doctor_merge",
+}
 
 
 def action_label(action):
