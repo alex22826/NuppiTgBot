@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from openpyxl.drawing.image import Image as ExcelImage
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
-from .access import region_condition
+from .access import location_condition, region_condition
 from .bot_settings import current_settings
 from .catalog import load_hospital_renames, resolve_hospital_name
 from .db import database_table_exists, photo_columns
@@ -22,7 +22,8 @@ from .text import doctor_search_condition, doctor_search_key, sent_at_local_date
 # (bot_settings.py); тот же параметр читает Telegram-бот.
 
 
-def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None, regions=None):
+def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None, regions=None,
+                             locations=None, scope_label=""):
     """Сводные данные за выбранный период; по умолчанию — последние десять дней."""
     local_timezone = timezone.get_default_timezone()
     local_now, date_from, date_to = full_report_period(now, date_from, date_to)
@@ -40,6 +41,7 @@ def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None,
     )
     review_status = "p.review_status" if "review_status" in columns else "''"
     region_sql, region_params = region_condition(regions)
+    location_sql, location_params = location_condition(locations, photo_hospital)
     records = connection.execute(
         f"""SELECT p.sent_at, COALESCE(p.doctor_name, '') AS doctor_name,
                    COALESCE(sender.city, 'Не указан') AS city,
@@ -52,8 +54,9 @@ def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None,
               AND julianday(p.sent_at) < julianday(?)
               AND checks.manual_decision = 'accepted'
               {('AND ' + region_sql) if region_sql else ''}
+              {('AND ' + location_sql) if location_sql else ''}
             ORDER BY p.sent_at, p.id""",
-        (period_start.isoformat(), period_end.isoformat(), *region_params),
+        (period_start.isoformat(), period_end.isoformat(), *region_params, *location_params),
     ).fetchall()
 
     hospital_renames = load_hospital_renames(connection)
@@ -115,6 +118,7 @@ def full_ten_day_report_data(connection, now=None, date_from=None, date_to=None,
         "total_photos": total_photos,
         "total_copies": total_copies,
         "payment_rate": payment_rate,
+        "scope_label": scope_label,
         "total_amount": total_photos * payment_rate,
     }
 
@@ -165,7 +169,8 @@ def build_full_ten_day_report(report_data):
         Font(name="Calibri", size=18, bold=True, color="FFFFFF"), 30,
     )
     merged_banner(
-        2, f"Период: {date_from}–{date_to} · только фотографии, принятые оператором", light_blue,
+        2, f"Период: {date_from}–{date_to} · только фотографии, принятые оператором"
+        + (f" · {report_data['scope_label']}" if report_data.get("scope_label") else ""), light_blue,
         Font(name="Calibri", size=11, bold=True, color=dark_blue), 22,
     )
     merged_banner(
@@ -316,7 +321,7 @@ def build_full_ten_day_report(report_data):
 
 def rejected_photo_report_data(
     connection, now=None, date_from=None, date_to=None,
-    city="", hospital="", medic="", doctor="", regions=None,
+    city="", hospital="", medic="", doctor="", regions=None, locations=None,
 ):
     """Return operator-rejected photos and their comments for a selected period."""
     local_timezone = timezone.get_default_timezone()
@@ -371,6 +376,10 @@ def rejected_photo_report_data(
         if region_sql:
             conditions.append(region_sql)
             parameters.extend(region_params)
+        location_sql, location_params = location_condition(locations, photo_hospital)
+        if location_sql:
+            conditions.append(location_sql)
+            parameters.extend(location_params)
 
         rows = connection.execute(
             f"""SELECT p.id, p.image, p.sent_at,

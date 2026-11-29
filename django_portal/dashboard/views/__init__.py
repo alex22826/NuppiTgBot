@@ -9,7 +9,13 @@ from .common import (  # noqa: F401
     logout_view,
     return_to_photo_list,
 )
-from .dictionaries import dictionaries, dictionary_delete, dictionary_save  # noqa: F401
+from .dictionaries import (  # noqa: F401
+    dictionaries,
+    dictionary_delete,
+    dictionary_save,
+    hospital_territory,
+)
+from .doctors import doctor_merge, doctors  # noqa: F401
 from .home import home  # noqa: F401
 from .journal import journal  # noqa: F401
 from .photos import (  # noqa: F401
@@ -82,6 +88,9 @@ __all__ = [
     "dictionaries",
     "dictionary_delete",
     "dictionary_save",
+    "hospital_territory",
+    "doctors",
+    "doctor_merge",
     "NuppiLoginView",
     "demo_login",
 ]

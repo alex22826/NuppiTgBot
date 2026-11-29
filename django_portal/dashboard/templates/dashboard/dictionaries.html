@@ -5,12 +5,14 @@
 <div class="page-head">
 <div>
 <h1>Справочники</h1>
-<p>Общие списки для всей программы. Регионы используются в правах руководителей и в проверке кода на упаковке, причины отказа — в кнопках решения по фото. Компании понадобятся для отчётов системы продаж.</p>
+<p>Общие списки для всей программы. Регионы используются в правах руководителей и в проверке кода на упаковке, территории и компании — в фильтрах фото и отчётов, причины отказа — в кнопках решения по фото.</p>
 </div>
 </div>
 
 <div class="dict-tabs" role="tablist">
 <a href="#regions" class="dict-tab">Регионы <span class="count-pill">{{ regions|length }}</span></a>
+<a href="#territories" class="dict-tab">Территории <span class="count-pill">{{ territories|length }}</span></a>
+<a href="{% url 'doctors' %}" class="dict-tab">Врачи <span class="count-pill">{{ doctor_count }}</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
 <a href="#reasons" class="dict-tab">Причины отказа <span class="count-pill">{{ reasons|length }}</span></a>
 <a href="#companies" class="dict-tab">Компании <span class="count-pill">{{ companies|length }}</span></a>
 <a href="#hospitals" class="dict-tab">Роддома <span class="count-pill">{{ hospitals|length }}</span></a>
@@ -48,6 +50,31 @@
 </table></div>
 </section>
 
+<section class="panel manage-section" id="territories" aria-labelledby="territories-title" style="margin-top:20px">
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></span><div><h2 id="territories-title">Территории</h2><p>Части региона: например, район или участок одного представителя. Роддома привязываются к территории ниже, в разделе «Роддома». По территории можно отфильтровать фото и скачать отчёт.</p></div></div>
+<form class="dict-add" method="post" action="{% url 'dictionary_add' 'territory' %}">{% csrf_token %}
+<label class="field"><span>Новая территория</span><input name="name" required maxlength="200" placeholder="Например: Юнусабадский район"></label>
+<label class="field"><span>Регион</span><select name="region" required><option value="">Выберите регион</option>{% for region in regions %}<option value="{{ region.pk }}">{{ region.name }}</option>{% endfor %}</select></label>
+<div><button><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Добавить</button></div>
+</form>
+{% if territories %}<div class="table-wrap has-menus" style="margin-top:12px"><table data-sortable>
+<thead><tr><th data-sort="text">Территория</th><th data-sort="text">Регион</th><th class="num" data-sort="num">Роддомов</th><th data-sort="text">Статус</th><th></th></tr></thead>
+<tbody>{% for territory in territories %}<tr{% if not territory.is_active %} class="row-off"{% endif %}>
+<td data-value="{{ territory.name }}"><b>{{ territory.name }}</b></td>
+<td>{{ territory.region.name }}</td>
+<td class="num">{{ territory.hospital_count }}</td>
+<td>{% if territory.is_active %}<span class="tag on">Активна</span>{% else %}<span class="tag off">Скрыта</span>{% endif %}</td>
+<td><div class="cell-actions"><details class="menu"><summary class="btn btn-ghost btn-sm icon-only" title="Изменить" aria-label="Изменить {{ territory.name }}"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></summary>
+<div class="menu-list dict-edit"><form method="post" action="{% url 'dictionary_edit' 'territory' territory.pk %}">{% csrf_token %}
+<label class="field"><span>Название</span><input name="name" value="{{ territory.name }}" required maxlength="200"></label>
+<label class="field"><span>Регион</span><select name="region">{% for region in regions %}<option value="{{ region.pk }}"{% if region.pk == territory.region_id %} selected{% endif %}>{{ region.name }}</option>{% endfor %}</select></label>
+<label class="field-check"><input type="checkbox" name="is_active"{% if territory.is_active %} checked{% endif %}> Активна</label>
+<button class="btn-sm">Сохранить</button></form>
+<hr class="menu-sep"><form method="post" action="{% url 'dictionary_delete' 'territory' territory.pk %}" onsubmit="return confirm('Удалить территорию «{{ territory.name|escapejs }}»? Роддома останутся, но без территории.')">{% csrf_token %}<button class="menu-item danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Удалить</button></form></div></details></div></td>
+</tr>{% endfor %}</tbody>
+</table></div>{% else %}<p class="hint" style="margin-top:12px">Территорий пока нет.</p>{% endif %}
+</section>
+
 <section class="panel manage-section" id="reasons" aria-labelledby="reasons-title" style="margin-top:20px">
 <div class="panel-head"><span class="section-icon danger"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg></span><div><h2 id="reasons-title">Причины отказа</h2><p>Кнопки под полем комментария при отклонении фото. Медик видит выбранную причину в боте. Скрытые причины не показываются операторам.</p></div></div>
 <form class="dict-add" method="post" action="{% url 'dictionary_add' 'reason' %}">{% csrf_token %}
@@ -83,10 +110,11 @@
 </section>
 
 <section class="panel manage-section" id="hospitals" aria-labelledby="hospitals-dict-title" style="margin-top:20px">
-<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg></span><div><h2 id="hospitals-dict-title">Роддома</h2><p>Список из базы бота: роддома, которые назначены сотрудникам. Переименовать или объединить роддом можно в разделе «Сотрудники бота».</p></div></div>
+<div class="panel-head"><span class="section-icon"><svg class="icon" aria-hidden="true"><use href="#i-building"/></svg></span><div><h2 id="hospitals-dict-title">Роддома</h2><p>Список из базы бота: роддома, которые назначены сотрудникам. Здесь роддом привязывается к территории. Переименовать или объединить роддом можно в разделе «Сотрудники бота».</p></div></div>
 {% if hospitals %}<div class="table-wrap"><table data-sortable>
-<thead><tr><th data-sort="text">Регион</th><th data-sort="text">Роддом</th><th class="num" data-sort="num">Сотрудников</th></tr></thead>
-<tbody>{% for item in hospitals %}<tr><td>{{ item.city|default:"—" }}</td><td>{{ item.hospital }}</td><td class="num">{{ item.employees }}</td></tr>{% endfor %}</tbody>
+<thead><tr><th data-sort="text">Регион</th><th data-sort="text">Роддом</th><th class="num" data-sort="num">Сотрудников</th><th>Территория</th></tr></thead>
+<tbody>{% for item in hospitals %}<tr><td>{{ item.city|default:"—" }}</td><td>{{ item.hospital }}</td><td class="num">{{ item.employees }}</td>
+<td>{% if item.territory_options %}<form class="inline-form" method="post" action="{% url 'hospital_territory' %}">{% csrf_token %}<input type="hidden" name="city" value="{{ item.city }}"><input type="hidden" name="hospital" value="{{ item.hospital }}"><select name="territory" class="select-sm" aria-label="Территория роддома {{ item.hospital }}" onchange="this.form.requestSubmit?this.form.requestSubmit():this.form.submit()"><option value="">Без территории</option>{% for territory in item.territory_options %}<option value="{{ territory.pk }}"{% if territory.pk == item.territory_id %} selected{% endif %}>{{ territory.name }}</option>{% endfor %}</select><noscript><button class="btn-sm">OK</button></noscript></form>{% else %}<span class="hint">нет территорий в регионе</span>{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% if 'staff.manage' in nav.perms %}<a class="btn btn-secondary btn-sm" style="margin-top:12px" href="{% url 'management' %}#hospitals">Переименовать роддом</a>{% endif %}
 {% else %}<p class="hint">Роддома появятся, когда сотрудникам бота их назначат.</p>{% endif %}

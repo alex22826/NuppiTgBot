@@ -67,18 +67,46 @@ def region_keys(regions):
 
 
 def region_condition(regions, column="sender.city"):
-    """SQL-условие «город отправителя входит в регионы пользователя»."""
+    """SQL-условие «город отправителя входит в регионы».
+
+    ``None`` — без ограничения. Пустой список — ни одного региона (например,
+    у выбранной компании нет регионов): условие ничего не пропускает.
+    """
+    if regions is None:
+        return None, []
     keys = region_keys(regions)
     if not keys:
-        return None, []
+        return "0", []
     placeholders = ", ".join("?" for _ in keys)
     return f"DOCTOR_SEARCH_KEY(COALESCE({column}, '')) IN ({placeholders})", keys
 
 
 def region_allowed(regions, city):
-    if not regions:
+    if regions is None:
         return True
     return doctor_search_key(city) in set(region_keys(regions))
+
+
+def location_key(city, hospital):
+    return f"{doctor_search_key(city)}|{doctor_search_key(hospital)}"
+
+
+def location_condition(locations, hospital_column, city_column="sender.city"):
+    """SQL-условие «пара город + роддом входит в список» (территория).
+
+    ``None`` — без ограничения, пустой список — ничего не пропускает.
+    """
+    if locations is None:
+        return None, []
+    keys = sorted({location_key(city, hospital) for city, hospital in locations})
+    if not keys:
+        return "0", []
+    placeholders = ", ".join("?" for _ in keys)
+    return (
+        f"(DOCTOR_SEARCH_KEY(COALESCE({city_column}, '')) || '|' || "
+        f"DOCTOR_SEARCH_KEY(COALESCE({hospital_column}, ''))) IN ({placeholders})",
+        keys,
+    )
 
 
 def photo_in_scope(connection, user, photo_id, allow_originals=False):

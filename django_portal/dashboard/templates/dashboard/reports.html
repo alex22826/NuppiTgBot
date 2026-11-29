@@ -5,7 +5,7 @@
 <div class="page-head">
 <div>
 <h1>Отчёты</h1>
-<p>Выберите период и при необходимости город, роддом, врача или сотрудника. Ниже видно, сколько фото попадёт в каждый отчёт, — останется нажать «Скачать».</p>
+<p>Выберите период и при необходимости компанию, город, роддом, врача или сотрудника. Ниже видно, сколько фото попадёт в каждый отчёт, — останется нажать «Скачать».</p>
 </div>
 </div>
 {% if database_error %}<p class="error">{{ database_error }} Укажите BOT_DB_PATH в файле .env.</p>{% else %}
@@ -13,6 +13,7 @@
 <form class="panel report-filters" method="get" id="report-filters">
 <div class="filter-main">
 <div class="field daterange" data-daterange data-autosubmit><span>Период</span><div class="daterange-inputs"><input type="date" name="date_from" value="{{ selected_date_from }}" aria-label="С даты" required><input type="date" name="date_to" value="{{ selected_date_to }}" aria-label="По дату" required></div></div>
+{% include 'dashboard/scope_filters.html' %}
 <label class="field"><span>Город</span><select name="city" onchange="this.form.elements.hospital.value='';this.form.elements.doctor.value='';this.form.requestSubmit?this.form.requestSubmit():this.form.submit()"><option value="">Все города</option>{% for item in cities %}<option value="{{ item }}"{% if item == selected_city %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
 <label class="field"><span>Роддом</span><select name="hospital" onchange="this.form.elements.doctor.value='';this.form.requestSubmit?this.form.requestSubmit():this.form.submit()"><option value="">{% if selected_city %}Все роддома{% else %}Сначала выберите город{% endif %}</option>{% for item in hospitals %}<option value="{{ item }}"{% if item == selected_hospital %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
 <label class="field"><span>Врач</span><select name="doctor" onchange="this.form.requestSubmit?this.form.requestSubmit():this.form.submit()"><option value="">Все врачи</option>{% for group in doctor_groups %}<optgroup label="{{ group.label }}">{% for doctor in group.doctors %}<option value="{{ doctor }}"{% if doctor == selected_doctor %} selected{% endif %}>{{ doctor }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
@@ -36,10 +37,12 @@
 <h2 id="report-full">Полный отчёт по принятым фото</h2>
 <p class="hint">Для оплаты и сдачи. Только фото, которые оператор вручную отметил «Принято», за весь выбранный период.</p>
 </div>
-<ul class="report-points"><li>Период: <b>{{ selected_period_label }}</b></li><li>Учитывает все города и роддома</li></ul>
+<ul class="report-points"><li>Период: <b>{{ selected_period_label }}</b></li><li>{% if scope.label %}Только: {{ scope.label }}{% else %}Учитывает все города и роддома{% endif %}</li></ul>
 <form method="get" action="{% url 'export_full_ten_day_report' %}">
 <input type="hidden" name="date_from" value="{{ selected_date_from|default:full_report_date_from }}">
 <input type="hidden" name="date_to" value="{{ selected_date_to|default:full_report_date_to }}">
+{% if scope.company %}<input type="hidden" name="company" value="{{ scope.company.pk }}">{% endif %}
+{% if scope.territory %}<input type="hidden" name="territory" value="{{ scope.territory.pk }}">{% endif %}
 <button class="btn-ok"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Скачать полный Excel</button>
 </form>
 </section>
