@@ -334,4 +334,34 @@
       input.focus();
     });
   });
+
+  // Настройки: «Круглосуточно» выключает выбор часов.
+  document.querySelectorAll("[data-round-clock]").forEach((box) => {
+    const hours = box.form && box.form.querySelector("[data-hours]");
+    if (!hours) return;
+    const sync = () => {
+      hours.classList.toggle("is-disabled", box.checked);
+      hours.querySelectorAll("select").forEach((select) => { select.disabled = box.checked; });
+    };
+    box.addEventListener("change", sync);
+    sync();
+  });
+
+  // Главная: числа в карточках плавно набегают от нуля.
+  const counters = document.querySelectorAll(".kpi-value[data-count]");
+  if (counters.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    counters.forEach((node) => {
+      const target = Number(node.dataset.count) || 0;
+      if (target < 2) return;
+      const started = performance.now();
+      const duration = Math.min(900, 380 + target * 6);
+      const step = (now) => {
+        const progress = Math.min(1, (now - started) / duration);
+        node.textContent = String(Math.round(target * (1 - Math.pow(1 - progress, 3))));
+        if (progress < 1) requestAnimationFrame(step);
+      };
+      node.textContent = "0";
+      requestAnimationFrame(step);
+    });
+  }
 })();

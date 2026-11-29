@@ -1,0 +1,103 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Главная — Nuppi{% endblock %}
+{% block crumbs %}<span>Главная</span>{% endblock %}
+{% block content %}
+<div class="page-head home-head">
+<div>
+<p class="home-date">{{ today_label }}</p>
+<h1>{{ greeting }}, {{ display_name }}</h1>
+<p>{% if regions %}Цифры по вашим регионам: {{ regions|join:", " }}.{% else %}Цифры по всем регионам.{% endif %} Нажмите на любую карточку, чтобы открыть эти фото.</p>
+</div>
+{% if bot %}<a class="bot-pill{% if bot.open %} is-open{% endif %}"{% if can_settings %} href="{% url 'settings' %}" title="Изменить часы работы"{% endif %}><span class="bot-dot" aria-hidden="true"></span>{% if bot.open %}Бот принимает фото{% else %}Бот закрыт{% endif %}<small>{{ bot.hours }}</small></a>{% endif %}
+</div>
+
+{% if database_error %}<p class="error">{{ database_error }}</p>{% endif %}
+
+{% if summary %}
+<section class="kpi-grid" aria-label="Главные цифры">
+<a class="kpi kpi-today" href="{% url 'dashboard' %}?date_from={{ summary.today_iso }}&amp;date_to={{ summary.today_iso }}">
+<span class="kpi-icon"><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg></span>
+<span class="kpi-label">Пришло сегодня</span>
+<span class="kpi-value" data-count="{{ summary.today.total }}">{{ summary.today.total }}</span>
+<span class="kpi-note">вчера — {{ summary.yesterday.total }}{% if summary.today_diff > 0 %} <b class="up">▲ {{ summary.today_diff }}</b>{% elif summary.today_diff < 0 %} <b class="down">▼ {{ summary.today_drop }}</b>{% endif %}</span>
+</a>
+<a class="kpi kpi-review" href="{% url 'dashboard' %}?decision=review&amp;sort=old">
+<span class="kpi-icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg></span>
+<span class="kpi-label">Ждут проверки</span>
+<span class="kpi-value" data-count="{{ summary.waiting_total }}">{{ summary.waiting_total }}</span>
+<span class="kpi-note">{% if summary.waiting_oldest %}самое старое ждёт {{ summary.waiting_oldest }}{% else %}очередь пуста{% endif %}</span>
+</a>
+<a class="kpi kpi-accepted" href="{% url 'dashboard' %}?decision=accepted&amp;date_from={{ summary.month_start_iso }}">
+<span class="kpi-icon"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg></span>
+<span class="kpi-label">Принято за {{ month_label }}</span>
+<span class="kpi-value" data-count="{{ summary.month.accepted }}">{{ summary.month.accepted }}</span>
+<span class="kpi-note"><span class="meter"><i style="width: {{ summary.month_accept_share }}%"></i></span>{{ summary.month_accept_share }}% от проверенных</span>
+</a>
+<a class="kpi kpi-rejected" href="{% url 'dashboard' %}?decision=rejected&amp;date_from={{ summary.month_start_iso }}">
+<span class="kpi-icon"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg></span>
+<span class="kpi-label">Отклонено за {{ month_label }}</span>
+<span class="kpi-value" data-count="{{ summary.month.rejected }}">{{ summary.month.rejected }}</span>
+<span class="kpi-note">всего пришло {{ summary.month.total }}</span>
+</a>
+{% if month_amount %}<a class="kpi kpi-money" href="{% url 'reports' %}">
+<span class="kpi-icon"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>
+<span class="kpi-label">К оплате за {{ month_label }}</span>
+<span class="kpi-value kpi-money-value">{{ month_amount }}<small>сум</small></span>
+<span class="kpi-note">{{ bot.rate }} сум за принятое фото</span>
+</a>{% endif %}
+</section>
+
+<div class="home-grid">
+<section class="panel home-chart" aria-labelledby="chart-title">
+<div class="panel-head"><div><h2 id="chart-title">Фото по дням</h2><p>Последние {{ summary.chart|length }} дней · всего {{ summary.chart_total }}</p></div>
+<ul class="chart-legend" aria-label="Обозначения"><li class="accepted">Принято</li><li class="review">На проверке</li><li class="rejected">Отклонено</li></ul></div>
+<div class="day-chart" role="list">
+{% for day in summary.chart %}<a class="day-col{% if day.is_today %} is-today{% endif %}" role="listitem" href="{% url 'dashboard' %}?date_from={{ day.date }}&amp;date_to={{ day.date }}" title="{{ day.label }}: {{ day.total }} фото{% for part in day.parts %}, {% if part.state == 'accepted' %}принято{% elif part.state == 'review' %}на проверке{% else %}отклонено{% endif %} {{ part.count }}{% endfor %}">
+<span class="day-total">{% if day.total %}{{ day.total }}{% endif %}</span>
+<span class="day-bar" style="--h: {{ day.height }}%; --i: {{ forloop.counter0 }}">{% for part in day.parts %}<i class="{{ part.state }}" style="flex-grow: {{ part.count }}"></i>{% endfor %}</span>
+<span class="day-label"><b>{{ day.short }}</b>{{ day.weekday }}</span>
+</a>{% endfor %}
+</div>
+</section>
+
+<section class="panel home-attention" aria-labelledby="attention-title">
+<div class="panel-head"><span class="section-icon warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></span><div><h2 id="attention-title">Требует внимания</h2><p>{% if summary.flagged_total %}{{ summary.flagged_total }} фото на проверке с подозрениями{% else %}Подозрительных фото в очереди нет{% endif %}</p></div></div>
+{% if summary.flagged or summary.oldest %}<ul class="attention-list">
+{% for item in summary.flagged %}<li><a href="{% url 'photo_detail' item.id %}"><span class="att-id">№{{ item.id }}</span><span class="att-main"><b>{{ item.sender }}</b><small>{{ item.place|default:"—" }} · {{ item.sent_at }}</small></span><span class="att-tags">{% for flag in item.flags %}<span class="tag warn">{{ flag }}</span>{% endfor %}</span></a></li>{% endfor %}
+{% if summary.oldest %}<li class="att-sep">Дольше всех ждут</li>{% endif %}
+{% for item in summary.oldest %}<li><a href="{% url 'photo_detail' item.id %}"><span class="att-id">№{{ item.id }}</span><span class="att-main"><b>{{ item.sender }}</b><small>{{ item.place|default:"—" }} · {{ item.sent_at }}</small></span><span class="att-tags"><span class="tag">{{ item.age }}</span></span></a></li>{% endfor %}
+</ul>
+<a class="btn btn-secondary btn-sm" href="{% url 'dashboard' %}?decision=review&amp;sort=old">Открыть очередь проверки<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+{% else %}<div class="att-empty"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Все фото проверены.</div>{% endif %}
+</section>
+
+<section class="panel home-medics" aria-labelledby="medics-title">
+<div class="panel-head"><div><h2 id="medics-title">Сотрудники за {{ month_label }}</h2><p>Отправляли фото: {{ summary.medic_count }}{% if medics_active is not None %} из {{ medics_active }} активных{% endif %}</p></div></div>
+{% if summary.medics %}<ol class="leader-list">{% for medic in summary.medics %}<li>
+<span class="leader-rank">{{ forloop.counter }}</span>
+<span class="avatar" data-avatar="{{ medic.name }}">{{ medic.name|slice:":1"|upper }}</span>
+<span class="leader-main"><b>{{ medic.name }}</b><small>{{ medic.city|default:"—" }}</small></span>
+<span class="leader-nums" title="Принято {{ medic.accepted }} из {{ medic.total }} отправленных"><b>{{ medic.accepted }}</b><small>принято из {{ medic.total }}</small></span>
+</li>{% endfor %}</ol>
+{% else %}<p class="hint">В этом месяце фото ещё не было.</p>{% endif %}
+</section>
+
+<section class="panel home-regions" aria-labelledby="regions-title">
+<div class="panel-head"><div><h2 id="regions-title">Регионы за {{ month_label }}</h2><p>Длина полосы — сколько фото пришло, зелёная часть — принято</p></div></div>
+{% if summary.regions %}<ul class="region-bars">{% for region in summary.regions %}<li>
+<span class="rb-name">{{ region.name }}</span>
+<span class="rb-track"><span class="rb-fill" style="width: {{ region.width }}%"><i style="width: {{ region.accepted_share }}%"></i></span></span>
+<span class="rb-nums"><b>{{ region.total }}</b><small>{{ region.accepted }} ✓ · {{ region.review }} ⏳ · {{ region.rejected }} ✕</small></span>
+</li>{% endfor %}</ul>
+{% else %}<p class="hint">В этом месяце фото ещё не было.</p>{% endif %}
+</section>
+</div>
+{% endif %}
+
+{% if events %}
+<section class="panel home-events" aria-labelledby="events-title">
+<div class="panel-head"><div><h2 id="events-title">Последние действия</h2><p>Входы и выходы не показаны</p></div><a class="btn btn-ghost btn-sm" href="{% url 'journal' %}">Весь журнал<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></div>
+<ul class="event-list">{% for event in events %}<li{% if event.danger %} class="is-danger"{% endif %}><span class="ev-time">{{ event.when }}</span><span class="ev-main"><span><b>{{ event.who }}</b> · {{ event.action }}</span><small>{{ event.summary|truncatechars:140 }}</small></span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

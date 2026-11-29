@@ -36,6 +36,7 @@ ACTIONS = {
     "dictionary_add": ("Добавлено в справочник", "Справочники"),
     "dictionary_edit": ("Изменён справочник", "Справочники"),
     "dictionary_delete": ("Удалено из справочника", "Справочники"),
+    "settings_change": ("Изменены настройки", "Настройки"),
 }
 
 ACTION_GROUPS = sorted({group for _, group in ACTIONS.values()})

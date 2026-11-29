@@ -237,6 +237,7 @@ class SiteSnapshot:
         self.prefix = prefix
         candidates = {
             "/": "index.html",
+            "/photos/": "photos.html",
             "/reports/": "reports.html",
             "/management/": "management.html",
             "/chats/": "chats.html",
@@ -244,16 +245,17 @@ class SiteSnapshot:
             "/journal/": "journal.html",
             "/dictionaries/": "dictionaries.html",
             "/account/": "account.html",
+            "/settings/": "settings.html",
         }
         # Закрытые для роли разделы не снимаем: ссылки на них ведут на главную роли.
         self.pages = {url: page for url, page in candidates.items() if self.available(url)}
-        self.filters = {value: f"index-{value}.html" for value in ("review", "accepted", "rejected")}
+        self.filters = {value: f"photos-{value}.html" for value in ("review", "accepted", "rejected")}
         self.paged = {}
         for number in range(2, 50):
-            response = client.get(f"/?page={number}")
+            response = client.get(f"/photos/?page={number}")
             if response.status_code != 200 or f"?page={number - 1}" not in response.content.decode():
                 break
-            self.paged[str(number)] = f"index-{number}.html"
+            self.paged[str(number)] = f"photos-{number}.html"
         # У каждого диалога переписки своя страница.
         self.chats = {}
         for telegram_id in sorted(set(re.findall(r'\?telegram_id=(-?\d+)', client.get("/chats/").content.decode()))):
@@ -319,14 +321,16 @@ class SiteSnapshot:
             if chat_match and chat_match.group(1) in self.chats:
                 return self.html(self.chats[chat_match.group(1)])
             return self.html("chats.html")
-        if path == "/":
+        if path == "/photos/":
+            # Фильтры по датам и сортировка работают только на сервере: в демо
+            # ссылка ведёт на вкладку с тем же итогом проверки.
             page_match = re.fullmatch(r"page=(\d+)", query)
             if page_match:
-                return self.html(self.paged.get(page_match.group(1), "index.html"))
-            decision_match = re.fullmatch(r"decision=(\w+)", query)
+                return self.html(self.paged.get(page_match.group(1), "photos.html"))
+            decision_match = re.search(r"(?:^|&)decision=(\w+)", query)
             if decision_match and decision_match.group(1) in self.filters:
                 return self.html(self.filters[decision_match.group(1)])
-            return self.html("index.html")
+            return self.html("photos.html")
         if path in self.pages:
             return self.html(self.pages[path])
         # Остальные адреса работают только на сервере: ведём на главную роли.
@@ -345,8 +349,8 @@ class SiteSnapshot:
 
     def save(self, out: Path, with_files: bool = True) -> int:
         html_pages = dict(self.pages)
-        html_pages.update({f"/?decision={value}": page for value, page in self.filters.items()})
-        html_pages.update({f"/?page={number}": page for number, page in self.paged.items()})
+        html_pages.update({f"/photos/?decision={value}": page for value, page in self.filters.items()})
+        html_pages.update({f"/photos/?page={number}": page for number, page in self.paged.items()})
         html_pages.update({f"/chats/?telegram_id={key}": page for key, page in self.chats.items()})
         for url, name in html_pages.items():
             page = self.html(name)

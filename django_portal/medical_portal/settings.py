@@ -180,7 +180,7 @@ DJANGO_ADMIN_PATH = os.getenv("DJANGO_ADMIN_PATH", "").strip()
 DEMO_QUICK_LOGIN = env_flag("DEMO_QUICK_LOGIN", False)
 
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "dashboard"
+LOGIN_REDIRECT_URL = "home"
 
 LOGGING = {
     "version": 1,
